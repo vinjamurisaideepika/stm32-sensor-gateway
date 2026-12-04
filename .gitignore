@@ -10,3 +10,8 @@ tools/ci/vendor/
 .settings/
 *.launch
 .DS_Store
+# Host tests / tools
+tests/build/
+*.gcov
+__pycache__/
+.pytest_cache/

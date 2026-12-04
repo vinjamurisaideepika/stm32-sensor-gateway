@@ -10,7 +10,7 @@
 # Needs: git, gh (logged in with `gh auth login`), claude (Claude Code).
 set -euo pipefail
 
-CHECK_CMD=""          # build/tests that must pass before pushing
+CHECK_CMD="make -C tests"   # host unit tests must pass before pushing
 DESCRIPTION="STM32F446RE sensor gateway: ADC, I2C, SPI, UART, timers, interrupts, modular HAL-based firmware (ESP32-S3 emulates the sensors)"
 HINT="${1:-}"
 
