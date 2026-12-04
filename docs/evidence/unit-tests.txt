@@ -1,0 +1,59 @@
+./build/run_tests
+ring_buffer
+  [ ok ] test_empty_pop_fails
+  [ ok ] test_fifo_order
+  [ ok ] test_capacity_is_size_minus_one
+  [ ok ] test_wraparound
+fixed_point
+  [ ok ] test_format_basic
+  [ ok ] test_format_small_negative_keeps_sign
+  [ ok ] test_format_extremes
+  [ ok ] test_format_truncates_safely
+  [ ok ] test_parse_valid
+  [ ok ] test_parse_rejects_garbage
+  [ ok ] test_roundtrip
+adc_math
+  [ ok ] test_vdda_nominal
+  [ ok ] test_vdda_low_supply_reads_higher_raw
+  [ ok ] test_vdda_zero_raw_is_error
+  [ ok ] test_raw_to_mv
+  [ ok ] test_mcu_temp_at_calibration_points
+  [ ok ] test_mcu_temp_interpolates
+  [ ok ] test_mcu_temp_compensates_vdda
+  [ ok ] test_mcu_temp_bad_calibration
+  [ ok ] test_diode_temp
+vsensor_codec
+  [ ok ] test_spi_valid_frame
+  [ ok ] test_spi_shifted_header
+  [ ok ] test_spi_all_ff_is_rejected
+  [ ok ] test_spi_single_bit_flip_detected
+  [ ok ] test_spi_range_check
+  [ ok ] test_spi_short_buffer
+  [ ok ] test_i2c_decode
+  [ ok ] test_i2c_negative_temperature
+  [ ok ] test_i2c_floating_bus_rejected
+  [ ok ] test_seq_missed
+sensor_health
+  [ ok ] test_starts_offline_and_tries_immediately
+  [ ok ] test_first_success_goes_online
+  [ ok ] test_single_glitch_stays_online
+  [ ok ] test_threshold_failures_go_offline
+  [ ok ] test_offline_retry_period
+  [ ok ] test_zero_threshold_is_clamped
+telemetry
+  [ ok ] test_json_all_valid
+  [ ok ] test_json_offline_sensors_are_null
+  [ ok ] test_csv_column_count_stable
+  [ ok ] test_text_contains_values
+  [ ok ] test_overflow_reports_zero
+  [ ok ] test_worst_case_fits
+fault_decode
+  [ ok ] test_reset_power_on_wins_over_pin_and_bor
+  [ ok ] test_reset_watchdog_wins_over_pin
+  [ ok ] test_reset_software_and_pin
+  [ ok ] test_describe_precise_bus_fault
+  [ ok ] test_describe_imprecise
+  [ ok ] test_describe_usage_faults
+  [ ok ] test_describe_none_and_truncation
+
+49 tests, 0 failed

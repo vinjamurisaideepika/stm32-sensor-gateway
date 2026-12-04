@@ -1,0 +1,1 @@
+spi header errors=5 checksum errors=0, i2c err=5, spi err=5

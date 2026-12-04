@@ -1,0 +1,4 @@
+format  chars  uart_time_at_115200
+text      125   10.85 ms
+csv        64    5.56 ms
+json      184   15.97 ms

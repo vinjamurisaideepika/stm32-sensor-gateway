@@ -15,3 +15,5 @@ tests/build/
 *.gcov
 __pycache__/
 .pytest_cache/
+/build/
+tools/sim/qemu_fault/build/
