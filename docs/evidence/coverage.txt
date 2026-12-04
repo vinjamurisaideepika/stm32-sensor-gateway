@@ -1,0 +1,14 @@
+File '../../firmware/stm32/Core/Src/app/adc_math.c'
+Lines executed:100.00% of 17
+File '../../firmware/stm32/Core/Src/app/fault_decode.c'
+Lines executed:83.33% of 42
+File '../../firmware/stm32/Core/Src/app/fixed_point.c'
+Lines executed:100.00% of 48
+File '../../firmware/stm32/Core/Src/app/ring_buffer.c'
+Lines executed:100.00% of 17
+File '../../firmware/stm32/Core/Src/app/sensor_health.c'
+Lines executed:97.44% of 39
+File '../../firmware/stm32/Core/Src/app/telemetry.c'
+Lines executed:93.70% of 127
+File '../../firmware/stm32/Core/Src/app/vsensor_codec.c'
+Lines executed:80.00% of 45

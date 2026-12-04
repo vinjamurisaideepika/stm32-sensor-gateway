@@ -49,7 +49,7 @@ HAL_StatusTypeDef vsensor_i2c_bus_recover(void)
     HAL_GPIO_WritePin(s_port, s_scl | s_sda, GPIO_PIN_SET);
     g.Pin   = s_scl | s_sda;
     g.Mode  = GPIO_MODE_OUTPUT_OD;
-    g.Pull  = GPIO_NOPULL;
+    g.Pull  = GPIO_PULLUP; /* bus has only the internal pull-ups */
     g.Speed = GPIO_SPEED_FREQ_HIGH;
     HAL_GPIO_Init(s_port, &g);
     diag_delay_us(RECOVERY_HALF_PERIOD_US);

@@ -1,7 +1,8 @@
 /**
  * @file    drv_adc_sensors.h
- * @brief   ADC driver: internal temperature sensor, VREFINT, a diode used as
- *          a temperature sensor (PA0) and a resistor voltage divider (PA1).
+ * @brief   ADC driver: internal temperature sensor, VREFINT, a diode-connected
+ *          NPN transistor as temperature sensor (PA0, biased by the PA4
+ *          internal pull-up) and an auxiliary input (PA1, ADC self-test).
  *
  * All results are fixed-point integers (no floats needed in printf):
  *   - voltages in millivolts (mV)
@@ -16,9 +17,9 @@
 typedef struct {
     uint16_t vdda_mv;         /* real supply voltage, measured via VREFINT   */
     int32_t  mcu_temp_cdeg;   /* internal die temperature sensor             */
-    uint16_t diode_mv;        /* forward voltage of the 1N4148 on PA0        */
+    uint16_t diode_mv;        /* base-emitter voltage of the transistor, PA0 */
     int32_t  diode_temp_cdeg; /* temperature estimated from diode_mv         */
-    uint16_t divider_mv;      /* voltage-divider output on PA1               */
+    uint16_t aux_mv;      /* PA1: jumper to GND / 3V3 / a test signal     */
 } adc_readings_t;
 
 HAL_StatusTypeDef adc_sensors_init(ADC_HandleTypeDef *hadc);

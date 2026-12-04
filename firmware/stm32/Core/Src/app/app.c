@@ -133,7 +133,7 @@ static void print_sample(void)
     t.mcu_temp_cdeg   = s_adc_data.mcu_temp_cdeg;
     t.diode_mv        = s_adc_data.diode_mv;
     t.diode_temp_cdeg = s_adc_data.diode_temp_cdeg;
-    t.divider_mv      = s_adc_data.divider_mv;
+    t.aux_mv      = s_adc_data.aux_mv;
     t.i2c_valid       = s_i2c.last_ok;
     t.i2c             = s_i2c_data;
     t.spi_valid       = s_spi.last_ok;

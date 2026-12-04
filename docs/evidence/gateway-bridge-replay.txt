@@ -1,0 +1,9 @@
+[mcu] [info] i2c sensor ONLINE
+[mcu] [info] spi sensor ONLINE
+[mcu] [warn] spi sensor OFFLINE after 3 errors (bad-header)
+[mcu] [info] spi sensor ONLINE
+[bridge] SPI: 5 frame(s) missed before seq 49
+[mcu] [warn] i2c sensor OFFLINE after 3 errors (NACK)
+[mcu] [info] i2c sensor ONLINE
+[bridge] SPI: 1 frame(s) missed before seq 232
+[bridge] samples=1000 bad_lines=0 spi_missed=6 resets=0
