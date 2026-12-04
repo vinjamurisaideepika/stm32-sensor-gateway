@@ -13,10 +13,9 @@
 #include <string.h>
 
 /* ------------------------------------------------------------ backup SRAM
- * The 4 KB backup SRAM survives a system reset (and power-off with VBAT),
- * so the HardFault handler can leave a note for the next boot without any
- * linker-script changes. On a cold power-up it contains random bytes, which
- * is why every record carries a magic number and a checksum. */
+ * Survives a system reset, so the fault handler can leave a record for the
+ * next boot (no linker script change needed). Random after power-up, hence
+ * magic + checksum. */
 #define DIAG_MAGIC 0xFA017C0Du
 
 typedef struct {

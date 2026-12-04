@@ -1,9 +1,7 @@
 /**
  * @file    vsensor_codec.h
- * @brief   Decoding and validation of the raw bytes coming from the two
- *          ESP32-emulated sensors. Kept free of HAL so it is unit-tested on
- *          the host: every byte-order or checksum bug shows up in `make test`
- *          before it ever reaches the board.
+ * @brief   Decode + validate raw bytes from the two emulated sensors.
+ *          No HAL, tested on the host.
  *
  * I2C register block (read from reg 0x00, 5 bytes, big-endian):
  *   [0..1] temperature int16 centi-C   [2..3] humidity uint16 centi-%

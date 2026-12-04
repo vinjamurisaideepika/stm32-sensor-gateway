@@ -5,8 +5,7 @@
 #include "app/telemetry.h"
 #include "app/fixed_point.h"
 
-/* Small "string builder" that never writes past the end and remembers
- * whether anything was cut off. */
+/* bounded string builder, remembers truncation */
 typedef struct {
     char  *buf;
     size_t len;

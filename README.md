@@ -109,7 +109,7 @@ TMP117 / LIS3DH-style part would need.
 [P] = pure C, no HAL: compiled into the firmware AND the host unit tests
 ```
 
-Design rules (also in [CLAUDE.md](CLAUDE.md)):
+Design rules:
 - **ISRs do almost nothing.** TIM6 increments a tick counter, EXTI sets a
   flag, UART RX pushes one byte into the ring buffer. All work happens in
   `app_loop()`, so timing problems show up in one place and can be measured.

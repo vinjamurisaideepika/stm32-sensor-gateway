@@ -1,6 +1,6 @@
 /**
  * @file    diag.h
- * @brief   Debug and reliability support: the tools I want on every board.
+ * @brief   Debug / reliability support.
  *
  *  - Reset cause:   read RCC_CSR at boot ("why did we reboot?")
  *  - HardFault:     capture the stacked registers + CFSR/HFSR/BFAR into

@@ -2,9 +2,7 @@
  * @file    telemetry.h
  * @brief   Formats one gateway sample as TEXT, CSV or JSON into a buffer.
  *
- * The gateway output is the contract with the host side
- * (tools/host/gateway_bridge.py), so the formatting lives in pure C and is
- * unit-tested: a missing comma here would silently break the host parser.
+ * Format must match tools/host/gateway_bridge.py.
  *
  * JSON line example (one object per line, offline sensors are null):
  *   {"t_ms":1200,"vdda_mv":3301,"mcu_c":31.25,"diode_mv":612,"diode_c":25.00,
