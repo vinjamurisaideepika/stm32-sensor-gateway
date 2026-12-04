@@ -6,7 +6,7 @@
  *
  * JSON line example (one object per line, offline sensors are null):
  *   {"t_ms":1200,"vdda_mv":3301,"mcu_c":31.25,"diode_mv":612,"diode_c":25.00,
- *    "div_mv":1650,"i2c_t_c":23.10,"i2c_rh":45.20,"i2c_cnt":17,
+ *    "aux_mv":1650,"i2c_t_c":23.10,"i2c_rh":45.20,"i2c_cnt":17,
  *    "spi_seq":42,"ax_mg":12,"ay_mg":-980,"az_mg":150}
  */
 #ifndef APP_TELEMETRY_H
@@ -28,7 +28,7 @@ typedef struct {
     int32_t            mcu_temp_cdeg;
     uint16_t           diode_mv;
     int32_t            diode_temp_cdeg;
-    uint16_t           divider_mv;
+    uint16_t           aux_mv;
     bool               i2c_valid;
     vsensor_i2c_data_t i2c;
     bool               spi_valid;

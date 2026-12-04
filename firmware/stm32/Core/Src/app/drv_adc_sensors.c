@@ -3,8 +3,8 @@
  * @brief   ADC1 driver for the STM32F446RE.
  *
  * Channels used (all on ADC1):
- *   IN0  (PA0 / Arduino A0) : diode forward voltage  -> temperature
- *   IN1  (PA1 / Arduino A1) : resistor voltage divider
+ *   IN0  (PA0 / Arduino A0) : transistor B-E voltage -> temperature
+ *   IN1  (PA1 / Arduino A1) : auxiliary input (jumper to GND/3V3 = self-test)
  *   VREFINT                 : internal 1.21 V reference -> real VDDA
  *   TEMPSENSOR              : internal die temperature sensor
  *
@@ -74,7 +74,7 @@ void adc_sensors_calibrate_diode(int32_t room_temp_cdeg)
 
 HAL_StatusTypeDef adc_sensors_read(adc_readings_t *out)
 {
-    uint16_t raw_vref, raw_ts, raw_diode, raw_div;
+    uint16_t raw_vref, raw_ts, raw_diode, raw_aux;
 
     /* Internal channels need a long sampling time (t_S >= 10 us for the
      * temperature sensor): 480 cycles at 21 MHz ADC clock = 22.9 us.
@@ -82,7 +82,7 @@ HAL_StatusTypeDef adc_sensors_read(adc_readings_t *out)
     if (read_channel(ADC_CHANNEL_VREFINT, ADC_SAMPLETIME_480CYCLES, &raw_vref) != HAL_OK ||
         read_channel(ADC_CHANNEL_TEMPSENSOR, ADC_SAMPLETIME_480CYCLES, &raw_ts) != HAL_OK ||
         read_channel(ADC_CHANNEL_0, ADC_SAMPLETIME_144CYCLES, &raw_diode) != HAL_OK ||
-        read_channel(ADC_CHANNEL_1, ADC_SAMPLETIME_144CYCLES, &raw_div) != HAL_OK) {
+        read_channel(ADC_CHANNEL_1, ADC_SAMPLETIME_144CYCLES, &raw_aux) != HAL_OK) {
         return HAL_ERROR;
     }
 
@@ -95,9 +95,9 @@ HAL_StatusTypeDef adc_sensors_read(adc_readings_t *out)
     /* 2) Internal temperature from the two factory calibration points. */
     out->mcu_temp_cdeg = adcm_mcu_temp_cdeg(raw_ts, out->vdda_mv, *GW_TS_CAL1, *GW_TS_CAL2);
 
-    /* 3) Diode and divider voltages, scaled with the measured VDDA. */
+    /* 3) Transistor and aux voltages, scaled with the measured VDDA. */
     out->diode_mv   = adcm_raw_to_mv(raw_diode, out->vdda_mv);
-    out->divider_mv = adcm_raw_to_mv(raw_div, out->vdda_mv);
+    out->aux_mv = adcm_raw_to_mv(raw_aux, out->vdda_mv);
 
     /* 4) Diode temperature. Until the user runs 'cal', the first reading
      *    is taken as 25.00 C. */

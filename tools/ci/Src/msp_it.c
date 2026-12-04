@@ -40,7 +40,7 @@ void HAL_ADC_MspInit(ADC_HandleTypeDef *h)
     if (h->Instance == ADC1) {
         __HAL_RCC_ADC1_CLK_ENABLE();
         __HAL_RCC_GPIOA_CLK_ENABLE();
-        g.Pin  = GPIO_PIN_0 | GPIO_PIN_1; /* PA0 = IN0 diode, PA1 = IN1 divider */
+        g.Pin  = GPIO_PIN_0 | GPIO_PIN_1; /* PA0 = IN0 transistor, PA1 = IN1 aux */
         g.Mode = GPIO_MODE_ANALOG;
         g.Pull = GPIO_NOPULL;
         HAL_GPIO_Init(GPIOA, &g);
@@ -54,7 +54,7 @@ void HAL_I2C_MspInit(I2C_HandleTypeDef *h)
         __HAL_RCC_GPIOB_CLK_ENABLE();
         g.Pin       = GPIO_PIN_8 | GPIO_PIN_9; /* PB8 SCL (D15), PB9 SDA (D14) */
         g.Mode      = GPIO_MODE_AF_OD;
-        g.Pull      = GPIO_NOPULL;               /* external 4.7k pull-ups */
+        g.Pull      = GPIO_PULLUP;  /* internal pull-ups, no external resistors */
         g.Speed     = GPIO_SPEED_FREQ_VERY_HIGH;
         g.Alternate = GPIO_AF4_I2C1;
         HAL_GPIO_Init(GPIOB, &g);

@@ -10,4 +10,6 @@ void Error_Handler(void);
 #define LD2_GPIO_Port     GPIOA
 #define SPI2_CS_Pin       GPIO_PIN_12
 #define SPI2_CS_GPIO_Port GPIOB
+#define TS_BIAS_Pin       GPIO_PIN_4
+#define TS_BIAS_GPIO_Port GPIOA
 #endif

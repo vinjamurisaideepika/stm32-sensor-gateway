@@ -94,6 +94,11 @@ static void MX_GPIO_Init(void)
     g.Pin = SPI2_CS_Pin;             /* SPI chip select */
     HAL_GPIO_Init(SPI2_CS_GPIO_Port, &g);
 
+    g.Pin  = TS_BIAS_Pin;            /* internal pull-up = bias current for */
+    g.Mode = GPIO_MODE_INPUT;        /* the transistor sensor on PA0        */
+    g.Pull = GPIO_PULLUP;
+    HAL_GPIO_Init(TS_BIAS_GPIO_Port, &g);
+
     HAL_NVIC_SetPriority(EXTI15_10_IRQn, 5, 0);
     HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
 }

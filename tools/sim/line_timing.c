@@ -14,7 +14,7 @@ int main(void)
     s.t_ms = 123456;
     s.adc_valid = s.i2c_valid = s.spi_valid = true;
     s.vdda_mv = 3301; s.mcu_temp_cdeg = 3125; s.diode_mv = 612;
-    s.diode_temp_cdeg = 2500; s.divider_mv = 1650;
+    s.diode_temp_cdeg = 2500; s.aux_mv = 1650;
     s.i2c.temp_cdeg = 2310; s.i2c.humidity_cpct = 4520; s.i2c.counter = 17;
     s.spi.seq = 42; s.spi.ax_mg = 12; s.spi.ay_mg = -980; s.spi.az_mg = 150;
 

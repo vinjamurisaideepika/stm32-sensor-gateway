@@ -30,7 +30,7 @@ static void test_raw_to_mv(void)
 {
     EXPECT_EQ_INT(0, adcm_raw_to_mv(0, 3300));
     EXPECT_EQ_INT(3300, adcm_raw_to_mv(4095, 3300));
-    EXPECT_EQ_INT(1649, adcm_raw_to_mv(2047, 3300)); /* divider midpoint */
+    EXPECT_EQ_INT(1649, adcm_raw_to_mv(2047, 3300)); /* mid-scale */
 }
 
 static void test_mcu_temp_at_calibration_points(void)

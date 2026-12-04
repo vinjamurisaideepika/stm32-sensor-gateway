@@ -14,8 +14,8 @@
  * Plug the USB cable into the port labelled "UART" (Serial Monitor 115200).
  *
  * Wiring (see docs/wiring.md):
- *   ESP32-S3 GPIO8  (SDA)  <-> STM32 PB9 (D14)   + 4.7k pull-up to 3V3
- *   ESP32-S3 GPIO9  (SCL)  <-> STM32 PB8 (D15)   + 4.7k pull-up to 3V3
+ *   ESP32-S3 GPIO8  (SDA)  <-> STM32 PB9 (D14)   (internal pull-ups only)
+ *   ESP32-S3 GPIO9  (SCL)  <-> STM32 PB8 (D15)   (internal pull-ups only)
  *   ESP32-S3 GPIO10 (CS)   <-  STM32 PB12
  *   ESP32-S3 GPIO12 (SCK)  <-  STM32 PB13
  *   ESP32-S3 GPIO13 (MISO) ->  STM32 PB14
@@ -24,6 +24,7 @@
  */
 #include <Arduino.h>
 #include <Wire.h>
+#include "driver/gpio.h"
 #include "driver/spi_slave.h"
 
 // ----------------------------------------------------------------- pins
@@ -157,6 +158,10 @@ void setup() {
   } else {
     Serial.printf("I2C slave ready at 0x%02X (SDA=%d SCL=%d)\n", I2C_ADDR, PIN_I2C_SDA, PIN_I2C_SCL);
   }
+  // No external resistors: enable the internal pull-ups on this side too
+  // (they act in parallel with the STM32's, roughly 20 kOhm in total).
+  gpio_pullup_en((gpio_num_t)PIN_I2C_SDA);
+  gpio_pullup_en((gpio_num_t)PIN_I2C_SCL);
 
   setupSpiSlave();
   buildSpiFrame(0);
