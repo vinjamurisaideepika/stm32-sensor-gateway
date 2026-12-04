@@ -1,18 +1,16 @@
 #!/usr/bin/env bash
-# ship.sh - commit and push this project to GitHub, with Claude Code writing
-# the commit message.
+# ship.sh - run the checks, commit and push this project to GitHub.
 #
-#   ./ship.sh                      # normal use
-#   ./ship.sh "added SPI driver"   # optional hint for the commit message
+#   ./ship.sh "feat(spi): add raw frame dump"   # commit message
+#   ./ship.sh                                    # opens $EDITOR for the message
 #
 # First run: creates the GitHub repository (public) and pushes.
-# Later runs: run the checks, commit with a Claude-written message, push.
-# Needs: git, gh (logged in with `gh auth login`), claude (Claude Code).
+# Needs: git, gh (logged in with `gh auth login`).
 set -euo pipefail
 
 CHECK_CMD="make -C tests"   # host unit tests must pass before pushing
 DESCRIPTION="STM32F446RE sensor gateway: ADC, I2C, SPI, UART, timers, interrupts, modular HAL-based firmware (ESP32-S3 emulates the sensors)"
-HINT="${1:-}"
+MSG="${1:-}"
 
 cd "$(dirname "$0")"
 REPO_NAME="$(basename "$PWD")"
@@ -39,9 +37,11 @@ git add -A
 if git diff --cached --quiet; then
   echo ">> nothing new to commit"
 else
-  echo ">> asking Claude Code to write the commit message..."
-  claude -p "Look at the staged changes (git diff --cached --stat, then git diff --cached) and create exactly ONE commit. Use a Conventional Commits message: 'type(scope): short summary' (feat, fix, docs, refactor, test, build, chore), then a blank line and 2-5 bullet points saying what changed and why, written for a recruiter reading the history. Follow the rules in CLAUDE.md. Do not stage, unstage or edit files, and do not push. Extra context from the author: ${HINT:-none}" \
-    --allowedTools "Bash(git diff *)" "Bash(git status *)" "Bash(git log *)" "Bash(git commit *)" "Read"
+  if [ -n "$MSG" ]; then
+    git commit -m "$MSG"
+  else
+    git commit
+  fi
   git log -1 --stat | head -20
 fi
 
