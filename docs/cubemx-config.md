@@ -37,6 +37,11 @@ Then change the settings below in the `.ioc` file and press **Ctrl+S**
 | **USART2** | Already 115200 8N1 | NVIC: tick **USART2 global interrupt** |
 | **GPIO → NVIC** | EXTI line[15:10] interrupts | tick (button B1) |
 | **SYS** | Timebase Source | leave **SysTick** |
+| **NVIC → Code generation** | Hard fault interrupt | **untick "Generate IRQ handler"** - `HardFault_Handler` is in `app/diag.c` (post-mortem dump). Otherwise the linker reports a duplicate symbol. |
+
+Nothing else needs configuring for the diagnostics: the watchdog (IWDG),
+the DWT cycle counter and the 4 KB backup SRAM are set up by `diag_init()`
+directly through CMSIS registers.
 
 ## Project Manager tab
 * Code Generator: tick **"Generate peripheral initialization as a pair of

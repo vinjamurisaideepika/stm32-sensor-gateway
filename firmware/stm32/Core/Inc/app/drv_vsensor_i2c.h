@@ -13,11 +13,18 @@
  *   0x03 | HUM_L     |
  *   0x04 | COUNTER   | increments every new measurement (0..255)
  *   0x0F | WHO_AM_I  | always 0xA5
+ *
+ * Bus recovery: if the MCU resets in the middle of a read, the slave can be
+ * left holding SDA low, waiting for clocks that never come. The STM32 I2C
+ * peripheral then reports BUSY forever. vsensor_i2c_bus_recover() turns the
+ * pins into GPIOs, clocks SCL up to 9 times until the slave lets go of SDA,
+ * sends a STOP and re-initialises the peripheral (I2C-bus spec UM10204, 3.1.16).
  */
 #ifndef APP_DRV_VSENSOR_I2C_H
 #define APP_DRV_VSENSOR_I2C_H
 
 #include "stm32f4xx_hal.h"
+#include "app/vsensor_codec.h"
 #include <stdint.h>
 
 #define VSENSOR_I2C_ADDR_7BIT 0x48u
@@ -26,13 +33,21 @@
 #define VSENSOR_WHO_AM_I_VAL  0xA5u
 
 typedef struct {
-    int16_t  temp_cdeg;
-    uint16_t humidity_cpct;
-    uint8_t  counter;
-} vsensor_i2c_data_t;
+    uint32_t reads;
+    uint32_t hal_errors;    /* NACK, bus error, arbitration lost          */
+    uint32_t timeouts;
+    uint32_t busy;          /* BUSY flag stuck -> triggers bus recovery   */
+    uint32_t range_errors;  /* data arrived but is physically impossible  */
+    uint32_t recoveries;
+    uint32_t last_hal_error_code; /* hi2c->ErrorCode of the last failure  */
+} vsensor_i2c_stats_t;
 
-HAL_StatusTypeDef vsensor_i2c_init(I2C_HandleTypeDef *hi2c); /* checks WHO_AM_I */
+/** Checks WHO_AM_I. Pins are needed for bus recovery (SCL/SDA, same port). */
+HAL_StatusTypeDef vsensor_i2c_init(I2C_HandleTypeDef *hi2c, GPIO_TypeDef *port,
+                                   uint16_t scl_pin, uint16_t sda_pin);
 HAL_StatusTypeDef vsensor_i2c_read(vsensor_i2c_data_t *out);
+HAL_StatusTypeDef vsensor_i2c_bus_recover(void);
+const vsensor_i2c_stats_t *vsensor_i2c_stats(void);
 
 /** Scan the bus and print every address that ACKs (diagnostic command). */
 void i2c_bus_scan(I2C_HandleTypeDef *hi2c);

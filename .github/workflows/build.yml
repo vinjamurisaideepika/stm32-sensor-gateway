@@ -1,5 +1,8 @@
-# Compiles the STM32 firmware on every push, so the badge in the README
-# proves the code builds. Runs on GitHub's servers: nothing to install.
+# Every push proves three things on GitHub's servers (nothing to install):
+#   1. the firmware cross-compiles for the STM32F446RE with -Werror
+#   2. the hardware-independent modules pass their unit tests under
+#      AddressSanitizer + UndefinedBehaviorSanitizer
+#   3. cppcheck finds nothing, and the Python host bridge passes its tests
 name: firmware-build
 
 on:
@@ -8,6 +11,7 @@ on:
 
 jobs:
   stm32:
+    name: Cross-compile (arm-none-eabi-gcc)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,4 +30,46 @@ jobs:
 
       - name: Build
         working-directory: tools/ci
-        run: make
+        run: make -j"$(nproc)"
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: |
+            tools/ci/build/firmware.elf
+            tools/ci/build/firmware.map
+
+  unit-tests:
+    name: Host unit tests (ASan + UBSan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests
+        run: make -C tests
+      - name: Coverage
+        run: make -C tests coverage
+
+  static-analysis:
+    name: cppcheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cppcheck
+        run: sudo apt-get update && sudo apt-get install -y cppcheck
+      - name: cppcheck
+        run: >
+          cppcheck --enable=warning,style,performance,portability --std=c11
+          --inline-suppr --error-exitcode=1 --suppress=missingIncludeSystem
+          -I firmware/stm32/Core/Inc firmware/stm32/Core/Src/app
+
+  host-bridge:
+    name: Python host bridge
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r tools/host/requirements.txt pytest
+      - run: python -m pytest tools/host -q
