@@ -10,11 +10,14 @@ TIM6-driven scheduler, EXTI button and an interrupt-driven UART console.
   CubeMX-generated files outside `app/` must only be edited inside `USER CODE` blocks.
 - `firmware/esp32s3_sensor_emulator/` - Arduino sketch (I2C slave 0x48 + SPI slave).
 - `tools/ci/` - command-line build used by GitHub Actions (`make` after fetching HAL).
+- `tests/` - host unit tests for the pure modules: `make -C tests` (ASan + UBSan).
+- `tools/host/` - Python serial -> CSV/MQTT bridge, tests: `python -m pytest tools/host -q`.
 - `docs/` - wiring, CubeMX settings, logic-analyser captures.
 
 ## Conventions
 - C11, no dynamic memory, no floats in printf (fixed-point: mV, centi-degrees).
 - ISRs only set flags / copy bytes; work happens in `app_loop()`.
+- Logic that does not touch hardware goes into a pure module (no HAL include) with tests in `tests/`.
 
 ## Git rules for Claude Code
 - Commit messages: Conventional Commits, `type(scope): summary` + short bullet body.
