@@ -24,6 +24,7 @@ Then change the settings below in the `.ioc` file and press **Ctrl+S**
 | | Resolution | 12 bits |
 | **I2C1** | Mode | I2C |
 | | Pins | click **PB8 → I2C1_SCL** and **PB9 → I2C1_SDA** in the chip view (the default may be PB6/PB7) |
+| | GPIO Settings | PB8 and PB9: **Pull-up** (no external resistors on the bus) |
 | | Speed | Standard mode, 100 kHz |
 | **SPI2** | Mode | Full-Duplex Master, Hardware NSS **Disable** |
 | | Pins | **PB13** SCK, **PB14** MISO, **PB15** MOSI (click them if CubeMX picked others) |
@@ -31,6 +32,7 @@ Then change the settings below in the `.ioc` file and press **Ctrl+S**
 | | Prescaler | **32** → 1.3125 Mbit/s |
 | | CPOL / CPHA | Low / 1 Edge (SPI mode 0) |
 | **PB12** | GPIO_Output, label **SPI2_CS**, initial level **High** | user label is exactly `SPI2_CS` |
+| **PA4** | GPIO_Input, **Pull-up**, label **TS_BIAS** | bias current for the transistor sensor on PA0 |
 | **TIM6** | Activated | tick |
 | | Prescaler / Counter Period | **8399** / **999** → 10 Hz |
 | | NVIC | tick **TIM6 global interrupt, DAC1 and DAC2 underrun error** |

@@ -1,5 +1,5 @@
 Memory region         Used Size  Region Size  %age Used
              RAM:        3136 B       128 KB      2.39%
-           FLASH:       33100 B       512 KB      6.31%
+           FLASH:       33116 B       512 KB      6.32%
    text	   data	    bss	    dec	    hex	filename
-  32944	    128	   3016	  36088	   8cf8	tools/ci/build/firmware.elf
+  32960	    128	   3016	  36104	   8d08	tools/ci/build/firmware.elf

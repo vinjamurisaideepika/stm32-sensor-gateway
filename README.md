@@ -9,7 +9,9 @@ Firmware for a **NUCLEO-F446RE** that collects data from an **ADC, an I²C senso
 and an SPI sensor**, checks every reading, tracks the health of each sensor and
 forwards the data over **UART** to a PC, where a small Python bridge writes
 **CSV** or publishes to **MQTT**. The two digital sensors are emulated by an
-**ESP32-S3**, so the whole setup can be built on a breadboard for a few euros.
+**ESP32-S3**. The whole setup uses only a Nucleo, an ESP32-S3, one NPN
+transistor, one capacitor, a breadboard, jumper wires and a USB logic
+analyser: no resistors and no extra sensor modules.
 
 The focus of this project is **making failures visible and debuggable**: a
 HardFault post-mortem that survives the reset, watchdog and reset-cause
@@ -45,7 +47,7 @@ a logic analyser and GDB.
 
 | Area | What is implemented |
 |---|---|
-| **ADC** | Internal temperature sensor, VREFINT (real VDDA), a 1N4148 diode as thermometer (PA0), voltage divider (PA1). 8× oversampling, VDDA compensation, factory calibration values from system memory. |
+| **ADC** | Internal temperature sensor, VREFINT (real VDDA), a diode-connected NPN transistor as thermometer (PA0, biased by an internal pull-up), auxiliary ADC self-test input (PA1). 8× oversampling, VDDA compensation, factory calibration values from system memory. |
 | **I²C** | Register-based sensor at 0x48 (`HAL_I2C_Mem_Read`, repeated START), WHO_AM_I check, range validation, **bus recovery** (9 SCL clocks + STOP) when the bus locks up, bus scan. |
 | **SPI** | 9-byte frames at 1.31 MHz, software chip select, header + XOR checksum, sequence-gap detection, raw-frame dump, run-time **SPI mode switch** for experiments. |
 | **Timers / interrupts** | TIM6 10 Hz scheduler tick, EXTI button (B1) with debounce, interrupt-driven UART RX into a lock-free SPSC ring buffer. ISRs only set flags or copy one byte. |
@@ -67,8 +69,8 @@ flowchart LR
         B1["B1 button (EXTI)"]
         LED["LD2 status LED"]
     end
-    DIODE["1N4148 diode<br/>+ 10k"] --> ADC
-    DIV["10k/10k divider"] --> ADC
+    TR["NPN transistor as sensor<br/>(bias: PA4 internal pull-up)"] --> ADC
+    AUX["PA1 jumper<br/>GND / 3V3 self-test"] --> ADC
     subgraph ESP["ESP32-S3 (sensor emulator)"]
         I2CS["I2C slave 0x48<br/>temp + humidity"]
         SPIS["SPI slave<br/>accelerometer"]
@@ -81,7 +83,9 @@ flowchart LR
     LA -.-> SPI
 ```
 
-- Pin map, breadboard circuits and analyser hookup: [docs/wiring.md](docs/wiring.md)
+- Parts list, pin map, breadboard circuits and analyser hookup: [docs/wiring.md](docs/wiring.md)
+- No resistors needed: the I²C bus uses the internal pull-ups of both chips,
+  and the transistor sensor is biased by the internal pull-up of PA4.
 - CubeMX settings to recreate the IDE project: [docs/cubemx-config.md](docs/cubemx-config.md)
 - ESP32-S3 emulator sketch: [firmware/esp32s3_sensor_emulator](firmware/esp32s3_sensor_emulator/esp32s3_sensor_emulator.ino)
 
@@ -178,7 +182,7 @@ python -m pytest tools/host -q
 | `diag` | reset cause, boot count, stored HardFault, loop timing, I²C / SPI / UART error counters |
 | `read`, `rate <ms>`, `stream on\|off` | sampling control |
 | `format text\|csv\|json` | output format (B1 cycles it) |
-| `cal <°C>` | calibrate the diode thermometer to a reference temperature |
+| `cal <°C>` | calibrate the transistor thermometer to a reference temperature |
 | `scan`, `i2creset` | I²C address scan, manual bus recovery |
 | `spi`, `spi mode <0-3>` | last raw SPI frame in hex, change SPI mode |
 | `fault <name>` | inject a fault: `busread`, `buswrite`, `div0`, `undef`, `hang`, `uart` |
@@ -186,8 +190,8 @@ python -m pytest tools/host -q
 
 Output formats (layout example; the values are illustrative, not a capture):
 ```
-[12000 ms] ADC vdda=3301mV mcu=31.25C diode=612/25.00C div=1650mV | I2C T=23.10C RH=45.20% #17 | SPI a=(12,-980,150)mg #42
-{"t_ms":12000,"vdda_mv":3301,"mcu_c":31.25,"diode_mv":612,"diode_c":25.00,"div_mv":1650,"i2c_t_c":23.10,"i2c_rh":45.20,"i2c_cnt":17,"spi_seq":42,"ax_mg":12,"ay_mg":-980,"az_mg":150}
+[12000 ms] ADC vdda=3301mV mcu=31.25C diode=612/25.00C aux=1650mV | I2C T=23.10C RH=45.20% #17 | SPI a=(12,-980,150)mg #42
+{"t_ms":12000,"vdda_mv":3301,"mcu_c":31.25,"diode_mv":612,"diode_c":25.00,"aux_mv":1650,"i2c_t_c":23.10,"i2c_rh":45.20,"i2c_cnt":17,"spi_seq":42,"ax_mg":12,"ay_mg":-980,"az_mg":150}
 ```
 
 Output of the host simulation (`tools/sim/gateway_sim`), which runs the
@@ -196,7 +200,7 @@ firmware's own codec, health and telemetry modules on the PC
 ```
 [info] i2c sensor ONLINE
 [info] spi sensor ONLINE
-{"t_ms":0,"vdda_mv":null,"mcu_c":null,"diode_mv":null,"diode_c":null,"div_mv":null,"i2c_t_c":23.00,"i2c_rh":45.00,"i2c_cnt":1,"spi_seq":0,"ax_mg":0,"ay_mg":0,"az_mg":1000}
+{"t_ms":0,"vdda_mv":null,"mcu_c":null,"diode_mv":null,"diode_c":null,"aux_mv":null,"i2c_t_c":23.00,"i2c_rh":45.00,"i2c_cnt":1,"spi_seq":0,"ax_mg":0,"ay_mg":0,"az_mg":1000}
 ```
 (ADC fields are `null` in the simulation because there is no analog input.)
 
@@ -215,7 +219,7 @@ What is built into the firmware, and why:
 | Bus error counters | `diag` command | I²C: NACK/timeout/BUSY/range/recoveries. SPI: header/checksum/range/missed frames. UART: overruns, dropped bytes, re-arms |
 | Raw data | `spi`, `scan` | See the bytes before any interpretation |
 | Fault injection | `fault <name>`, `spi mode <n>` | Reproduce each failure on demand |
-| Lab instruments | USB logic analyser + PulseView, ST-LINK + GDB/OpenOCD, multimeter | Wire-level truth |
+| Lab instruments | USB logic analyser + PulseView, on-board ST-LINK + GDB/OpenOCD | Wire-level truth |
 
 ## Debugging case studies
 
@@ -375,15 +379,15 @@ the GDB / PulseView commands are in **[docs/debugging-labs.md](docs/debugging-la
 
 | Quantity | Value | Source |
 |---|---|---|
-| Flash / RAM | 33,100 B (6.3 %) / 3,136 B (2.4 %) | build, [firmware-size.txt](docs/evidence/firmware-size.txt) |
+| Flash / RAM | 33,116 B (6.3 %) / 3,136 B (2.4 %) | build, [firmware-size.txt](docs/evidence/firmware-size.txt) |
 | Host unit tests | 49 / 49 pass (ASan + UBSan) | [unit-tests.txt](docs/evidence/unit-tests.txt) |
 | Line coverage of pure modules | 80 – 100 % per module | [coverage.txt](docs/evidence/coverage.txt) |
 | cppcheck findings | 0 | [cppcheck.txt](docs/evidence/cppcheck.txt) |
 | Telemetry line length / UART time at 115200 | text 125 chars = 10.9 ms, CSV 64 = 5.6 ms, JSON 184 = 16.0 ms | host run, [line-timing.txt](docs/evidence/line-timing.txt) |
 | I²C read transaction (5 bytes @ 100 kHz) | ≈ 0.75 ms (72 clock bits + START/Sr/STOP) | calculated |
 | SPI frame (9 bytes @ 1.31 MHz) + 10 µs CS setup | ≈ 65 µs | calculated |
-| Diode temperature coefficient | −2 mV/°C (typical silicon value used in the code) | datasheet value; board calibration in progress |
-| `sample_all()` duration, VDDA on USB power | hardware validation in progress | `diag` (DWT), multimeter |
+| Transistor B-E temperature coefficient | −2 mV/°C (typical silicon value used in the code) | datasheet value; board calibration in progress |
+| `sample_all()` duration, VDDA on USB power | hardware validation in progress | `diag` (DWT), PA1 self-test on 3V3 |
 
 Regenerate everything: `tools/sim/run_all.sh`.
 
@@ -411,8 +415,8 @@ docs/
   costs milliseconds per line)
 - ADC scan mode with DMA instead of polling 4 channels
 - FreeRTOS port: sensor tasks + queue to a UART task, stack watermark checks
-- Low-power: sleep between TIM6 ticks, measure current with the Nucleo IDD jumper
-- Replace one emulated sensor with a real part (e.g. BME280 on I²C)
+- Low-power: sleep between TIM6 ticks (WFI) instead of busy looping
+- ESP32-S3 as Wi-Fi uplink: STM32 → UART → ESP32 → MQTT, so no PC is needed
 
 ## Skills shown
 
