@@ -88,7 +88,7 @@ void HAL_TIM_Base_MspInit(TIM_HandleTypeDef *h)
 
 /* ------------------------------------------------------ IRQ handlers */
 void NMI_Handler(void)        { while (1) { } }
-void HardFault_Handler(void)  { while (1) { } }
+/* HardFault_Handler lives in app/diag.c (post-mortem dump to backup SRAM). */
 void MemManage_Handler(void)  { while (1) { } }
 void BusFault_Handler(void)   { while (1) { } }
 void UsageFault_Handler(void) { while (1) { } }
