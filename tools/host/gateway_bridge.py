@@ -28,7 +28,7 @@ from typing import IO, Iterable, Iterator, Optional
 
 # Keys in the order the firmware emits them (see firmware telemetry.c).
 FIELDS = [
-    "t_ms", "vdda_mv", "mcu_c", "diode_mv", "diode_c", "div_mv",
+    "t_ms", "vdda_mv", "mcu_c", "diode_mv", "diode_c", "aux_mv",
     "i2c_t_c", "i2c_rh", "i2c_cnt", "spi_seq", "ax_mg", "ay_mg", "az_mg",
 ]
 

@@ -10,7 +10,7 @@ static telemetry_sample_t sample(void)
     s.mcu_temp_cdeg = 3125;
     s.diode_mv = 612;
     s.diode_temp_cdeg = -5;
-    s.divider_mv = 1650;
+    s.aux_mv = 1650;
     s.i2c_valid = true;
     s.i2c.temp_cdeg = 2310;
     s.i2c.humidity_cpct = 4520;
@@ -29,7 +29,7 @@ static void test_json_all_valid(void)
     telemetry_sample_t s = sample();
     size_t n = tlm_format(buf, sizeof buf, TLM_JSON, &s);
     EXPECT_EQ_STR("{\"t_ms\":1200,\"vdda_mv\":3301,\"mcu_c\":31.25,\"diode_mv\":612,"
-                  "\"diode_c\":-0.05,\"div_mv\":1650,\"i2c_t_c\":23.10,\"i2c_rh\":45.20,"
+                  "\"diode_c\":-0.05,\"aux_mv\":1650,\"i2c_t_c\":23.10,\"i2c_rh\":45.20,"
                   "\"i2c_cnt\":17,\"spi_seq\":42,\"ax_mg\":12,\"ay_mg\":-980,\"az_mg\":150}\r\n",
                   buf);
     EXPECT_EQ_INT(strlen(buf), n);
@@ -97,7 +97,7 @@ static void test_worst_case_fits(void)
     s.diode_temp_cdeg = -2147483647 - 1;
     s.i2c.temp_cdeg = -32768;
     s.spi.ax_mg = s.spi.ay_mg = s.spi.az_mg = -32768;
-    s.vdda_mv = s.diode_mv = s.divider_mv = 65535;
+    s.vdda_mv = s.diode_mv = s.aux_mv = 65535;
     for (int f = 0; f < 3; f++) {
         EXPECT_TRUE(tlm_format(buf, sizeof buf, (tlm_format_t)f, &s) > 0);
     }

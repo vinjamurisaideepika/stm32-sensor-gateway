@@ -1,16 +1,18 @@
-# Debugging labs: step by step
+# Debugging labs
 
-Every failure described in the README can be triggered on purpose, so it can
-be watched, measured and explained. This page has the exact steps and the
-tool commands. Fill the **Observed** lines with what *your* board shows, and
-save screenshots into `docs/images/` with the file names given.
+I built every failure described in the README so that it can be triggered
+on purpose, watched, measured and explained. This page is my lab procedure:
+the exact steps and tool commands for each case. Each lab ends with its
+**Status**: what I have already verified in QEMU, in the host simulation or
+by calculation, and what is still in hardware validation (board + logic
+analyser).
 
 Setup for all labs: NUCLEO-F446RE + ESP32-S3 wired as in [wiring.md](wiring.md),
 serial terminal at 115200 baud, logic analyser hooked up as in the wiring table.
 
 ---
 
-## Tool cheat sheet
+## Tools and commands
 
 ### Serial console
 ```
@@ -54,20 +56,24 @@ Sample at ≥ 8 MHz. Use a trigger on the falling edge of CS (D2) or SDA (D1).
 1. `fault busread` - the board resets. The boot banner prints
    `!!! previous run ended in a HardFault` with CFSR/HFSR decoded.
 2. Copy the printed PC into `addr2line`. It should point at the read in
-   `diag_inject()`. (If no fault happens at all, the address used by
-   `DIAG_INVALID_ADDR` is mapped on your chip: pick another reserved
-   address from the memory map in RM0390.)
+   `diag_inject()`. (`DIAG_INVALID_ADDR` = 0x20100000 lies past the end of the
+   128 KB SRAM in a reserved part of the RM0390 memory map, so the read
+   raises a precise bus fault.)
 3. `clearfault`, then `fault buswrite`. Compare: CFSR now shows
    `IMPRECISERR`, BFAR is not valid, and the PC points *after* the store.
-4. Optional: with the debugger attached, run step 3 again and look at the
-   instruction at the stacked PC (`x/4i frame[6]-4`): the store is before it.
-5. Optional: add `SCnSCB->ACTLR |= SCnSCB_ACTLR_DISDEFWBUF_Msk;` to
-   `diag_init()`, rebuild, repeat step 3: the fault becomes precise.
+4. With the debugger attached, repeat step 3 and disassemble around the
+   stacked PC (`x/4i frame[6]-4`): the guilty store is the instruction before it.
+5. Add `SCnSCB->ACTLR |= SCnSCB_ACTLR_DISDEFWBUF_Msk;` to `diag_init()`,
+   rebuild, repeat step 3: with the write buffer disabled the fault becomes
+   precise and BFAR is valid again.
 
-Observed:
-- busread → CFSR = `TODO`, BFAR = `TODO`, addr2line → `TODO`
-- buswrite → CFSR = `TODO`, PC points to `TODO`
-- Screenshot: `docs/images/lab1-hardfault-boot.png`
+Status:
+- QEMU (emulated Cortex-M4, `make -C tools/sim/qemu_fault run`):
+  busread → `CFSR=0x00008200 FORCED PRECISERR BFARVALID`, `BFAR=0x60000000`,
+  addr2line → the faulting line. div0 → `DIVBYZERO`, undef → `UNDEFINSTR`.
+  Full log: [evidence/qemu-hardfault.txt](evidence/qemu-hardfault.txt).
+- QEMU has no write buffer, so buswrite is precise there. The imprecise
+  case (steps 3-5) is in hardware validation.
 
 ## Lab 2 - I²C bus stuck low after a reset
 
@@ -77,17 +83,17 @@ Observed:
    read byte.
 3. In the capture: the MCU stops clocking in the middle of a byte. If the
    slave was sending a 0 bit at that moment it keeps SDA low, waiting for
-   SCL. (The ESP32 slave may also time out and let go by itself - note which
-   one you see.) After boot, `[i2c] SDA held low at boot` and `diag` show the
+   SCL. (The ESP32 slave may instead time out and release SDA by itself; the
+   capture shows which of the two happens.) After boot, `[i2c] SDA held low at boot` and `diag` show the
    recovery.
-4. Optional: comment out the recovery call in `vsensor_i2c_init()`/`vsensor_i2c_read()`,
+4. Control run: comment out the recovery call in `vsensor_i2c_init()`/`vsensor_i2c_read()`,
    rebuild, repeat: the sensor stays OFFLINE and `diag` shows `busy` rising.
 5. `i2creset` runs the recovery sequence manually; capture the 9 clocks + STOP.
 
-Observed:
-- Resets until the bus got stuck: `TODO`
-- Boot log line: `TODO`
-- Screenshots: `docs/images/lab2-sda-stuck.png`, `docs/images/lab2-recovery.png`
+Status:
+- Calculated: recovery takes at most 9 × 10 µs + STOP ≈ 0.1 ms.
+- Hardware validation in progress: captures of SDA stuck low and of the
+  recovery clocks.
 
 ## Lab 3 - SPI mode mismatch
 
@@ -102,10 +108,12 @@ Observed:
 Variation: set `VSENSOR_SPI_CS_SETUP_US` to `0`, rebuild, and check whether
 the ESP32 slave still answers in time. Measure CS↓ → first SCK edge.
 
-Observed:
-- Raw frame in mode 1: `TODO`
-- CS-to-SCK delay at 10 µs setting: `TODO µs`, at 0: `TODO µs`, errors: `TODO`
-- Screenshot: `docs/images/lab3-spi-mode.png`
+Status:
+- Simulation (`tools/sim/gateway_sim.c`, MISO shifted by one bit for 5 s):
+  5 frames rejected as bad-header, 0 checksum errors, OFFLINE after 3,
+  ONLINE on the first retry after the fix; the host bridge counted 5 lost
+  frames. Header `0xA5` becomes `0x4A`/`0x4B`. Plot: `images/sim-gateway.png`.
+- Hardware validation in progress: CS-to-SCK delay with 10 µs and 0 µs setup.
 
 ## Lab 4 - Console goes deaf after a UART overrun
 
@@ -119,8 +127,10 @@ Observed:
 Real-life version of the same bug: stop at a breakpoint, type in the
 terminal, continue. Without the fix the console is dead from then on.
 
-Observed:
-- `diag` uart line: `TODO`
+Status:
+- Checked in the HAL source: `HAL_UART_IRQHandler()` calls
+  `UART_EndRxTransfer()` on `HAL_UART_ERROR_ORE` before the error callback.
+- Hardware validation in progress: `diag` uart counters after the lab.
 
 ## Lab 5 - Watchdog, and why breakpoints used to reset the board
 
@@ -130,8 +140,9 @@ Observed:
    breakpoint in `app_loop()` and wait 5 s at the breakpoint: the target
    resets under the debugger. Put the line back.
 
-Observed:
-- Time from `fault hang` to reset: `TODO s` (LSI tolerance: 17-47 kHz)
+Status:
+- Calculated: 4.0 s at 32 kHz LSI, range 2.7 s (47 kHz) to 7.5 s (17 kHz).
+- Hardware validation in progress: measured time to reset.
 
 ## Lab 6 - Internal temperature sensor reads far too high/low
 
@@ -142,16 +153,21 @@ Observed:
 3. The datasheet requires ≥ 10 µs sampling for the sensor; 3 cycles at 21 MHz
    is 0.14 µs, so the sample capacitor does not settle.
 
-Observed:
-- 480 cycles: `TODO °C`, 3 cycles: `TODO °C`
+Status:
+- Calculated: 3 cycles at 21 MHz = 0.14 µs, 480 cycles = 22.9 µs (need ≥ 10 µs).
+- Unit test `test_mcu_temp_compensates_vdda` checks the VDDA correction.
+- Hardware validation in progress: readings with both settings.
 
 ## Lab 7 - Where does the time go? (DWT cycle counter)
 
 1. `diag` → `timing: sample X us (max Y), output Z us`.
 2. Compare `format text` vs `format json` and `rate 100` vs `rate 1000`.
 3. At 115200 baud one character takes ~87 µs, so a 200-character line blocks
-   the main loop for ~17 ms. That is the motivation for UART TX via DMA
+   the main loop for ~17 ms (JSON: 184 chars = 16 ms, measured length). That is the motivation for UART TX via DMA
    (roadmap).
 
-Observed:
-- sample: `TODO µs`, text output: `TODO µs`, json output: `TODO µs`
+Status:
+- Host run (`tools/sim/line_timing.c`): text line 125 chars = 10.9 ms,
+  CSV 64 = 5.6 ms, JSON 184 = 16.0 ms at 115200 baud
+  ([evidence/line-timing.txt](evidence/line-timing.txt)).
+- Hardware validation in progress: DWT numbers from `diag`.

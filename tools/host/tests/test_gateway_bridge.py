@@ -10,7 +10,7 @@ import gateway_bridge as gb  # noqa: E402
 # Exact line produced by the firmware unit test (tests/test_telemetry.c),
 # so the C formatter and the Python parser are checked against each other.
 FW_LINE = ('{"t_ms":1200,"vdda_mv":3301,"mcu_c":31.25,"diode_mv":612,'
-           '"diode_c":-0.05,"div_mv":1650,"i2c_t_c":23.10,"i2c_rh":45.20,'
+           '"diode_c":-0.05,"aux_mv":1650,"i2c_t_c":23.10,"i2c_rh":45.20,'
            '"i2c_cnt":17,"spi_seq":42,"ax_mg":12,"ay_mg":-980,"az_mg":150}\r\n')
 
 

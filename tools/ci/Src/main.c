@@ -1,10 +1,10 @@
 /**
- * CI stand-in for the CubeMX-generated main.c.
+ * main.c for the command-line build (tools/ci).
  *
- * It configures exactly what docs/cubemx-config.md tells you to click in
- * STM32CubeMX, so GitHub Actions can compile the firmware without the IDE.
- * In your STM32CubeIDE project, CubeMX generates its own main.c, and you
- * only add app_init() / app_loop() there.
+ * Same clock tree, pins and peripherals as the .ioc settings listed in
+ * docs/cubemx-config.md, written out by hand so the firmware builds and
+ * flashes with plain arm-none-eabi-gcc + make, without STM32CubeIDE.
+ * The application itself starts in app_init() / app_loop().
  */
 #include "main.h"
 #include "app/app.h"
@@ -93,6 +93,11 @@ static void MX_GPIO_Init(void)
 
     g.Pin = SPI2_CS_Pin;             /* SPI chip select */
     HAL_GPIO_Init(SPI2_CS_GPIO_Port, &g);
+
+    g.Pin  = TS_BIAS_Pin;            /* internal pull-up = bias current for */
+    g.Mode = GPIO_MODE_INPUT;        /* the transistor sensor on PA0        */
+    g.Pull = GPIO_PULLUP;
+    HAL_GPIO_Init(TS_BIAS_GPIO_Port, &g);
 
     HAL_NVIC_SetPriority(EXTI15_10_IRQn, 5, 0);
     HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);

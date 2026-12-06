@@ -1,57 +1,58 @@
 # STM32CubeMX configuration (inside STM32CubeIDE)
 
-Create the project: **File → New → STM32 Project → Board Selector →
-NUCLEO-F446RE**, name it `stm32` and save it in `firmware/` (so the project is
-`firmware/stm32/`). Answer **Yes** to "Initialize all peripherals with their
-default Mode?". This already sets up USART2 (ST-LINK virtual COM port),
-LD2 (PA5) and B1 (PC13).
-
-Then change the settings below in the `.ioc` file and press **Ctrl+S**
-(on a Mac **Cmd+S**) to generate the code.
+For debugging in STM32CubeIDE I generate the project into `firmware/stm32/`
+from the **NUCLEO-F446RE** board preset with all peripherals in their default
+mode. The preset already provides USART2 (ST-LINK virtual COM port), LD2 (PA5)
+and B1 (PC13). The settings below are the ones I change in the `.ioc` file.
+Only my application code (`Core/{Inc,Src}/app/`) is committed; the generated
+HAL and startup files are not. The command-line build in `tools/ci/`
+configures exactly the same clocks, pins and peripherals in `Src/main.c`, so
+both builds behave identically.
 
 ## Clock Configuration tab
-* Type **84** into the **HCLK (MHz)** box and press Enter. CubeMX solves the
-  PLL for you. Result: SYSCLK 84 MHz, APB1 42 MHz, APB1 timer clock 84 MHz.
+* HCLK = **84 MHz** from the HSI through the PLL (M=16, N=336, P=4):
+  SYSCLK 84 MHz, APB1 42 MHz, APB1 timer clock 84 MHz. I use the HSI
+  so the clock does not depend on the 8 MHz MCO output of the ST-LINK.
 
 ## Pinout & Configuration tab
 
 | Peripheral | Setting | Value |
 |---|---|---|
-| **ADC1** | IN0, IN1 | tick both (PA0, PA1) |
-| | Temperature Sensor Channel | tick |
-| | Vrefint Channel | tick |
+| **ADC1** | IN0, IN1 | enabled (PA0, PA1) |
+| | Temperature Sensor Channel | enabled |
+| | Vrefint Channel | enabled |
 | | Scan / Continuous mode | Disabled / Disabled |
 | | Resolution | 12 bits |
 | **I2C1** | Mode | I2C |
-| | Pins | click **PB8 → I2C1_SCL** and **PB9 → I2C1_SDA** in the chip view (the default may be PB6/PB7) |
+| | Pins | **PB8 → I2C1_SCL**, **PB9 → I2C1_SDA** (moved from the default PB6/PB7) |
+| | GPIO Settings | PB8 and PB9: **Pull-up** (no external resistors on the bus) |
 | | Speed | Standard mode, 100 kHz |
 | **SPI2** | Mode | Full-Duplex Master, Hardware NSS **Disable** |
-| | Pins | **PB13** SCK, **PB14** MISO, **PB15** MOSI (click them if CubeMX picked others) |
+| | Pins | **PB13** SCK, **PB14** MISO, **PB15** MOSI |
 | | Data size / First bit | 8 bits / MSB first |
 | | Prescaler | **32** → 1.3125 Mbit/s |
 | | CPOL / CPHA | Low / 1 Edge (SPI mode 0) |
-| **PB12** | GPIO_Output, label **SPI2_CS**, initial level **High** | user label is exactly `SPI2_CS` |
-| **TIM6** | Activated | tick |
+| **PB12** | GPIO_Output, label **SPI2_CS**, initial level **High** | the driver uses the generated `SPI2_CS_Pin` macro |
+| **PA4** | GPIO_Input, **Pull-up**, label **TS_BIAS** | bias current for the transistor sensor on PA0 |
+| **TIM6** | Activated | yes |
 | | Prescaler / Counter Period | **8399** / **999** → 10 Hz |
-| | NVIC | tick **TIM6 global interrupt, DAC1 and DAC2 underrun error** |
-| **USART2** | Already 115200 8N1 | NVIC: tick **USART2 global interrupt** |
-| **GPIO → NVIC** | EXTI line[15:10] interrupts | tick (button B1) |
-| **SYS** | Timebase Source | leave **SysTick** |
-| **NVIC → Code generation** | Hard fault interrupt | **untick "Generate IRQ handler"** - `HardFault_Handler` is in `app/diag.c` (post-mortem dump). Otherwise the linker reports a duplicate symbol. |
+| | NVIC | **TIM6 global interrupt, DAC1 and DAC2 underrun error** enabled |
+| **USART2** | 115200 8N1 (preset) | NVIC: **USART2 global interrupt** enabled |
+| **GPIO → NVIC** | EXTI line[15:10] interrupts | enabled (button B1) |
+| **SYS** | Timebase Source | **SysTick** |
+| **NVIC → Code generation** | Hard fault interrupt | "Generate IRQ handler" **off**: `HardFault_Handler` lives in `app/diag.c` (post-mortem dump); with the generated one the link fails on a duplicate symbol. |
 
 Nothing else needs configuring for the diagnostics: the watchdog (IWDG),
 the DWT cycle counter and the 4 KB backup SRAM are set up by `diag_init()`
 directly through CMSIS registers.
 
 ## Project Manager tab
-* Code Generator: tick **"Generate peripheral initialization as a pair of
-  '.c/.h' files per peripheral"** - optional, but tidier.
+* Code Generator: one `.c/.h` pair per peripheral.
 
-## Add our code
-1. Copy `Core/Inc/app/` and `Core/Src/app/` from this repository into the
-   generated project (they are already there if you generated *inside* the
-   cloned repository).
-2. In `Core/Src/main.c`:
+## Hooking the application into the generated code
+All application code is in `Core/Inc/app/` and `Core/Src/app/`. The only
+change to the generated `Core/Src/main.c` is inside the `USER CODE` blocks,
+so regenerating from the `.ioc` never touches it:
 
 ```c
 /* USER CODE BEGIN Includes */
@@ -71,9 +72,5 @@ directly through CMSIS registers.
   /* USER CODE END 3 */
 ```
 
-3. Build (hammer icon), flash (green Run arrow), and open a serial terminal at
-   115200 baud on the ST-LINK port (`screen /dev/tty.usbmodem* 115200` on macOS;
-   quit with Ctrl+A then K).
-
-Code you write between `USER CODE BEGIN`/`END` survives regeneration; anything
-else in generated files is overwritten.
+The console is on the ST-LINK virtual COM port at 115200 baud
+(`screen /dev/tty.usbmodem* 115200` on macOS).

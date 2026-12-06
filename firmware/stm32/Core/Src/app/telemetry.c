@@ -79,8 +79,8 @@ static void fmt_json(sb_t *b, const telemetry_sample_t *s)
     if (s->adc_valid) { sb_int(b, s->diode_mv); } else { sb_str(b, "null"); }
     sb_key(b, "diode_c", false);
     if (s->adc_valid) { sb_centi(b, s->diode_temp_cdeg); } else { sb_str(b, "null"); }
-    sb_key(b, "div_mv", false);
-    if (s->adc_valid) { sb_int(b, s->divider_mv); } else { sb_str(b, "null"); }
+    sb_key(b, "aux_mv", false);
+    if (s->adc_valid) { sb_int(b, s->aux_mv); } else { sb_str(b, "null"); }
 
     sb_key(b, "i2c_t_c", false);
     if (s->i2c_valid) { sb_centi(b, s->i2c.temp_cdeg); } else { sb_str(b, "null"); }
@@ -109,7 +109,7 @@ static void fmt_csv(sb_t *b, const telemetry_sample_t *s)
         sb_centi(b, s->mcu_temp_cdeg);  sb_char(b, ',');
         sb_int(b, s->diode_mv);         sb_char(b, ',');
         sb_centi(b, s->diode_temp_cdeg); sb_char(b, ',');
-        sb_int(b, s->divider_mv);       sb_char(b, ',');
+        sb_int(b, s->aux_mv);       sb_char(b, ',');
     } else {
         sb_str(b, ",,,,,");
     }
@@ -140,7 +140,7 @@ static void fmt_text(sb_t *b, const telemetry_sample_t *s)
         sb_str(b, "mV mcu=");     sb_centi(b, s->mcu_temp_cdeg);
         sb_str(b, "C diode=");    sb_int(b, s->diode_mv);
         sb_char(b, '/');          sb_centi(b, s->diode_temp_cdeg);
-        sb_str(b, "C div=");      sb_int(b, s->divider_mv);
+        sb_str(b, "C aux=");      sb_int(b, s->aux_mv);
         sb_str(b, "mV");
     } else {
         sb_str(b, " ADC error");
@@ -181,7 +181,7 @@ size_t tlm_format(char *buf, size_t len, tlm_format_t fmt, const telemetry_sampl
 
 const char *tlm_csv_header(void)
 {
-    return "t_ms,vdda_mv,mcu_c,diode_mv,diode_c,div_mv,"
+    return "t_ms,vdda_mv,mcu_c,diode_mv,diode_c,aux_mv,"
            "i2c_t_c,i2c_rh,i2c_cnt,spi_seq,ax_mg,ay_mg,az_mg\r\n";
 }
 

@@ -29,7 +29,8 @@ uint16_t adcm_raw_to_mv(uint16_t raw, uint16_t vdda_mv);
 int32_t adcm_mcu_temp_cdeg(uint16_t raw_ts, uint16_t vdda_mv,
                            uint16_t ts_cal1, uint16_t ts_cal2);
 
-/** Diode thermometer: T = T_ref + (V_ref - V) / 2 mV per C. */
+/** Junction thermometer (diode-connected transistor):
+ *  T = T_ref + (V_ref - V) / 2 mV per C. */
 int32_t adcm_diode_temp_cdeg(int32_t ref_mv, int32_t ref_cdeg, int32_t diode_mv);
 
 #endif /* APP_ADC_MATH_H */

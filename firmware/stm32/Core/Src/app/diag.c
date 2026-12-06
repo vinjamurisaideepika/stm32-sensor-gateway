@@ -3,9 +3,9 @@
  * @brief   Reset-cause, HardFault post-mortem, watchdog, DWT timing and
  *          fault injection. Only uses CMSIS registers + a few HAL macros.
  *
- * CubeMX note: untick "Generate IRQ handler" for "Hard fault interrupt"
- * (Pinout & Configuration > System Core > NVIC > Code generation), because
- * HardFault_Handler is defined here.
+ * HardFault_Handler is defined here, so the CubeMX option "Generate IRQ
+ * handler" for the hard fault interrupt is switched off in the .ioc
+ * (NVIC > Code generation).
  */
 #include "app/diag.h"
 #include <stddef.h>
@@ -222,7 +222,7 @@ static void inject_uart(void)
     __disable_irq();
     diag_delay_us(1000000u);
     __enable_irq();
-    printf("If you typed, the console is now deaf. Press B1 to recover.\r\n");
+    printf("Bytes typed during that second overran RX; console is deaf until B1.\r\n");
 }
 
 bool diag_inject(const char *what)
