@@ -28,6 +28,8 @@ a logic analyser and GDB.
 > mit 49 Unit-Tests (AddressSanitizer/UBSan) auf dem PC abgedeckt; CI baut die
 > Firmware mit `arm-none-eabi-gcc -Werror` und führt cppcheck aus.
 
+> **New to this project?** Start with the [beginner guide](docs/BEGINNER_GUIDE.md): plain-language explanation of the wiring, the folders, the code and the debugging steps.
+
 ---
 
 ## Contents
