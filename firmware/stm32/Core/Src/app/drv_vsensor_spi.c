@@ -2,8 +2,9 @@
  * @file    drv_vsensor_spi.c
  * @brief   SPI driver for the ESP32-emulated accelerometer.
  *
- * Chip select is driven manually as a GPIO ("software NSS"), which is how
- * most real projects do it: it lets you share one SPI bus between devices.
+ * Chip select is driven manually as a GPIO ("software NSS"). That keeps
+ * the CS-to-first-clock delay under my control (the ESP32 slave needs time
+ * to arm) and lets more devices share the bus later.
  */
 #include "app/drv_vsensor_spi.h"
 #include "app/diag.h"

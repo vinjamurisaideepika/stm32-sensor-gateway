@@ -5,19 +5,20 @@
 ![Language](https://img.shields.io/badge/C11-bare--metal%20%2B%20HAL-blue)
 ![Tests](https://img.shields.io/badge/host%20tests-ASan%20%2B%20UBSan-brightgreen)
 
-Firmware for a **NUCLEO-F446RE** that collects data from an **ADC, an I²C sensor
-and an SPI sensor**, checks every reading, tracks the health of each sensor and
-forwards the data over **UART** to a PC, where a small Python bridge writes
-**CSV** or publishes to **MQTT**. The two digital sensors are emulated by an
-**ESP32-S3**. The whole setup uses only a Nucleo, an ESP32-S3, one NPN
-transistor, one capacitor, a breadboard, jumper wires and a USB logic
-analyser: no resistors and no extra sensor modules.
+I wrote this firmware for a **NUCLEO-F446RE**. It collects data from an
+**ADC, an I²C sensor and an SPI sensor**, checks every reading, tracks the
+health of each sensor and forwards the data over **UART** to a PC, where my
+Python bridge writes **CSV** or publishes to **MQTT**. I don't own sensor
+modules, so an **ESP32-S3** running my own sketch emulates the two digital
+sensors. The whole bench is a Nucleo, an ESP32-S3, one NPN transistor, one
+capacitor, a breadboard, jumper wires and a USB logic analyser: no resistors
+and no extra sensor modules.
 
-The focus of this project is **making failures visible and debuggable**: a
-HardFault post-mortem that survives the reset, watchdog and reset-cause
-reporting, I²C bus recovery, per-bus error counters, DWT timing, and a
-`fault` command that reproduces each bug on purpose so it can be studied with
-a logic analyser and GDB.
+My focus was **making failures visible and debuggable**: a HardFault
+post-mortem that survives the reset, watchdog and reset-cause reporting, I²C
+bus recovery, per-bus error counters, DWT timing, and a `fault` command that
+reproduces each bug on purpose so I can study it with a logic analyser and
+GDB.
 
 > **Kurzfassung (Deutsch):** STM32-basierter Sensor-Gateway (NUCLEO-F446RE,
 > HAL, C11) mit ADC, I²C und SPI, interruptgesteuertem Scheduler (TIM6, EXTI,
@@ -41,7 +42,7 @@ a logic analyser and GDB.
 - [Testing strategy](#testing-strategy)
 - [Measurements](#measurements)
 - [Repository layout](#repository-layout)
-- [Roadmap](#roadmap)
+- [Next steps](#next-steps)
 
 ## Features
 
@@ -89,10 +90,10 @@ flowchart LR
 - CubeMX settings to recreate the IDE project: [docs/cubemx-config.md](docs/cubemx-config.md)
 - ESP32-S3 emulator sketch: [firmware/esp32s3_sensor_emulator](firmware/esp32s3_sensor_emulator/esp32s3_sensor_emulator.ino)
 
-Why emulate the sensors? It makes the "sensor" side fully controllable: the
-register map and frame format are known, and the emulator can be changed to
-misbehave on purpose. The STM32 drivers use the same HAL calls a real
-TMP117 / LIS3DH-style part would need.
+Emulating the sensors makes the "sensor" side fully controllable: I define
+the register map and frame format, and I can make the emulator misbehave on
+purpose. The STM32 drivers use the same HAL calls a real TMP117 / LIS3DH-style
+part would need.
 
 ## Firmware architecture
 
@@ -144,19 +145,21 @@ sequenceDiagram
 
 ## Build, flash, test
 
-**STM32CubeIDE (day-to-day):** generate the project as described in
-[docs/cubemx-config.md](docs/cubemx-config.md), call `app_init()` /
-`app_loop()` from `main.c`, build and run.
-
 **Command line (same build as CI):**
 ```bash
-sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi
-cd tools/ci
-# fetch HAL + CMSIS once (see .github/workflows/build.yml), then:
-make -j
-# flash with STM32CubeProgrammer or OpenOCD:
-openocd -f board/st_nucleo_f4.cfg -c "program build/firmware.elf verify reset exit"
+# toolchain: brew install --cask gcc-arm-embedded   (macOS)
+#            sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi openocd   (Linux)
+make -C tools/ci deps     # STM32F4 HAL + CMSIS into tools/ci/vendor (once)
+make -C tools/ci -j       # build/firmware.elf + firmware.bin
+make -C tools/ci flash    # program the Nucleo over the on-board ST-LINK
 ```
+
+**STM32CubeIDE (for the debugger views):** the `.ioc` settings are in
+[docs/cubemx-config.md](docs/cubemx-config.md); `main.c` only calls
+`app_init()` / `app_loop()`.
+
+**All checks in one go:** `./check.sh` (unit tests, coverage, host bridge
+tests, and the cross-build when the ARM toolchain is installed).
 
 **Host unit tests (no board needed):**
 ```bash
@@ -224,14 +227,15 @@ What is built into the firmware, and why:
 ## Debugging case studies
 
 Each case below is a failure that is typical for this kind of system. For
-each one the firmware contains the fix **and** a way to bring the bug back,
-so it can be observed with real instruments. Step-by-step instructions and
-the GDB / PulseView commands are in **[docs/debugging-labs.md](docs/debugging-labs.md)**.
+each one I put the fix **and** a way to bring the bug back into the firmware,
+so it can be observed with real instruments. My lab procedures with the GDB /
+PulseView commands are in **[docs/debugging-labs.md](docs/debugging-labs.md)**.
 
 > **Evidence levels used below:** **QEMU** = run on an emulated Cortex-M4,
 > **Simulation** = firmware modules run on the PC with injected faults,
 > **Calculated** = from datasheet values and the code, **Hardware validation
-> in progress** = needs the board + logic analyser; the procedure is in the labs.
+> in progress** = needs the board + logic analyser; I have the procedure in
+> the labs and add the captures as I make them.
 > All outputs are in [docs/evidence/](docs/evidence) and are regenerated by
 > `tools/sim/run_all.sh`.
 
@@ -245,7 +249,7 @@ the GDB / PulseView commands are in **[docs/debugging-labs.md](docs/debugging-la
 - **The trap:** `fault buswrite` produces an **IMPRECISE** bus fault: the
   write sat in the write buffer and failed after the CPU had moved on, so the
   stacked PC points *after* the guilty store and BFAR is invalid. The decoder
-  flags this; setting `ACTLR.DISDEFWBUF` makes it precise while debugging.
+  flags this; I set `ACTLR.DISDEFWBUF` while debugging to make it precise.
 - **Code:** [`diag.c`](firmware/stm32/Core/Src/app/diag.c), [`fault_decode.c`](firmware/stm32/Core/Src/app/fault_decode.c)
 - **QEMU result** (same naked handler + firmware decoder on an emulated
   Cortex-M4, [`tools/sim/qemu_fault`](tools/sim/qemu_fault),
@@ -264,6 +268,9 @@ the GDB / PulseView commands are in **[docs/debugging-labs.md](docs/debugging-la
   addr2line lands on the exact faulting line every time. QEMU has no write
   buffer, so `buswrite` shows up as *precise* there; the imprecise variant
   only happens on real silicon (hardware validation in progress).
+- **What I took from it:** the stacked PC is only trustworthy for precise
+  faults, so the decoder always reports whether BFAR is valid before I look
+  at the PC.
 
 ### 2. I²C bus stuck after the MCU resets mid-transfer
 - **Symptom:** after pressing RESET, the I²C sensor sometimes never comes
@@ -379,7 +386,7 @@ the GDB / PulseView commands are in **[docs/debugging-labs.md](docs/debugging-la
 
 | Quantity | Value | Source |
 |---|---|---|
-| Flash / RAM | 33,116 B (6.3 %) / 3,136 B (2.4 %) | build, [firmware-size.txt](docs/evidence/firmware-size.txt) |
+| Flash / RAM | 33,124 B (6.3 %) / 3,136 B (2.4 %) | build, [firmware-size.txt](docs/evidence/firmware-size.txt) |
 | Host unit tests | 49 / 49 pass (ASan + UBSan) | [unit-tests.txt](docs/evidence/unit-tests.txt) |
 | Line coverage of pure modules | 80 – 100 % per module | [coverage.txt](docs/evidence/coverage.txt) |
 | cppcheck findings | 0 | [cppcheck.txt](docs/evidence/cppcheck.txt) |
@@ -395,33 +402,32 @@ Regenerate everything: `tools/sim/run_all.sh`.
 
 ```
 firmware/
-  stm32/Core/{Inc,Src}/app/   our firmware (drivers, app, diagnostics)
+  stm32/Core/{Inc,Src}/app/   application firmware (drivers, app, diagnostics)
   esp32s3_sensor_emulator/    Arduino sketch: I2C slave 0x48 + SPI slave
 tests/                        host unit tests (make -C tests)
 tools/sim/                    QEMU fault harness, gateway simulation, run_all.sh
 tools/
-  ci/                         command-line build used by GitHub Actions
+  ci/                         command-line build + flash (also used by GitHub Actions)
   host/                       gateway_bridge.py (serial -> CSV / MQTT) + tests
 docs/
   wiring.md                   pins, breadboard circuits, analyser hookup
   cubemx-config.md            CubeMX settings
-  debugging-labs.md           step-by-step reproduction of every case study
+  debugging-labs.md           lab procedure for every case study
   evidence/                   generated test, QEMU and simulation outputs
   images/                     plots and screenshots
 ```
 
-## Roadmap
+## Next steps
+- Logic-analyser captures for cases 2 to 6 on my bench (procedures are ready
+  in the labs)
 - UART TX via DMA with a TX ring buffer (Lab 7 shows why: blocking `printf`
   costs milliseconds per line)
 - ADC scan mode with DMA instead of polling 4 channels
 - FreeRTOS port: sensor tasks + queue to a UART task, stack watermark checks
-- Low-power: sleep between TIM6 ticks (WFI) instead of busy looping
 - ESP32-S3 as Wi-Fi uplink: STM32 → UART → ESP32 → MQTT, so no PC is needed
 
-## Skills shown
+## Tech stack
 
-Embedded C (C11) · STM32 HAL / CMSIS · Cortex-M4 fault handling · ADC, I²C,
-SPI, UART, GPIO/EXTI, timers, IWDG · interrupt-driven design · state machines ·
-driver layering · logic analyser / GDB / OpenOCD debugging · host-based unit
-testing with sanitizers · static analysis · GitHub Actions CI · Python tooling
-(pyserial, MQTT).
+C11 · STM32 HAL / CMSIS · Cortex-M4 · ADC, I²C, SPI, UART, EXTI, TIM, IWDG, DWT ·
+GDB / OpenOCD · PulseView · QEMU · Python (pyserial, paho-mqtt, pytest) ·
+GitHub Actions.

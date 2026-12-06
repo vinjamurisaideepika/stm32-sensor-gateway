@@ -1,17 +1,18 @@
-# Debugging labs: step by step
+# Debugging labs
 
-Every failure described in the README can be triggered on purpose, so it can
-be watched, measured and explained. This page has the exact steps and the
-tool commands. Each lab ends with its **Status**: what is already verified
-in QEMU, in the host simulation or by calculation, and what is still in
-hardware validation (board + logic analyser).
+I built every failure described in the README so that it can be triggered
+on purpose, watched, measured and explained. This page is my lab procedure:
+the exact steps and tool commands for each case. Each lab ends with its
+**Status**: what I have already verified in QEMU, in the host simulation or
+by calculation, and what is still in hardware validation (board + logic
+analyser).
 
 Setup for all labs: NUCLEO-F446RE + ESP32-S3 wired as in [wiring.md](wiring.md),
 serial terminal at 115200 baud, logic analyser hooked up as in the wiring table.
 
 ---
 
-## Tool cheat sheet
+## Tools and commands
 
 ### Serial console
 ```
@@ -55,15 +56,16 @@ Sample at ≥ 8 MHz. Use a trigger on the falling edge of CS (D2) or SDA (D1).
 1. `fault busread` - the board resets. The boot banner prints
    `!!! previous run ended in a HardFault` with CFSR/HFSR decoded.
 2. Copy the printed PC into `addr2line`. It should point at the read in
-   `diag_inject()`. (If no fault happens at all, the address used by
-   `DIAG_INVALID_ADDR` is mapped on your chip: pick another reserved
-   address from the memory map in RM0390.)
+   `diag_inject()`. (`DIAG_INVALID_ADDR` = 0x20100000 lies past the end of the
+   128 KB SRAM in a reserved part of the RM0390 memory map, so the read
+   raises a precise bus fault.)
 3. `clearfault`, then `fault buswrite`. Compare: CFSR now shows
    `IMPRECISERR`, BFAR is not valid, and the PC points *after* the store.
-4. Optional: with the debugger attached, run step 3 again and look at the
-   instruction at the stacked PC (`x/4i frame[6]-4`): the store is before it.
-5. Optional: add `SCnSCB->ACTLR |= SCnSCB_ACTLR_DISDEFWBUF_Msk;` to
-   `diag_init()`, rebuild, repeat step 3: the fault becomes precise.
+4. With the debugger attached, repeat step 3 and disassemble around the
+   stacked PC (`x/4i frame[6]-4`): the guilty store is the instruction before it.
+5. Add `SCnSCB->ACTLR |= SCnSCB_ACTLR_DISDEFWBUF_Msk;` to `diag_init()`,
+   rebuild, repeat step 3: with the write buffer disabled the fault becomes
+   precise and BFAR is valid again.
 
 Status:
 - QEMU (emulated Cortex-M4, `make -C tools/sim/qemu_fault run`):
@@ -81,10 +83,10 @@ Status:
    read byte.
 3. In the capture: the MCU stops clocking in the middle of a byte. If the
    slave was sending a 0 bit at that moment it keeps SDA low, waiting for
-   SCL. (The ESP32 slave may also time out and let go by itself - note which
-   one you see.) After boot, `[i2c] SDA held low at boot` and `diag` show the
+   SCL. (The ESP32 slave may instead time out and release SDA by itself; the
+   capture shows which of the two happens.) After boot, `[i2c] SDA held low at boot` and `diag` show the
    recovery.
-4. Optional: comment out the recovery call in `vsensor_i2c_init()`/`vsensor_i2c_read()`,
+4. Control run: comment out the recovery call in `vsensor_i2c_init()`/`vsensor_i2c_read()`,
    rebuild, repeat: the sensor stays OFFLINE and `diag` shows `busy` rising.
 5. `i2creset` runs the recovery sequence manually; capture the 9 clocks + STOP.
 

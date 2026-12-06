@@ -1,7 +1,7 @@
 /**
  * ESP32-S3 "virtual sensor" emulator for the STM32 Embedded Sensor Gateway.
  *
- * Because we don't have real I2C/SPI sensor modules, the ESP32-S3 pretends
+ * I have no real I2C/SPI sensor modules, so the ESP32-S3 pretends
  * to be two of them at the same time:
  *
  *   1. I2C slave @ 0x48 : "environment sensor" (temperature + humidity)

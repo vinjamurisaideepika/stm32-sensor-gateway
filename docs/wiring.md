@@ -1,12 +1,12 @@
 # Wiring
 
-> **Golden rules:** unplug USB while you change wires. Connect **GND to GND**
-> between the boards. Never connect the 3V3 pins of the two boards together:
-> each board is powered by its own USB cable.
+> **Bench rules I follow:** USB unplugged while rewiring, **GND to GND**
+> between the boards, and the 3V3 pins of the two boards are never tied
+> together.
 
 ## Parts used
 
-The whole setup is built from these parts only (no resistors, no extra sensors):
+The whole setup uses only these parts (no resistors, no extra sensor modules):
 
 | Part | Used for |
 |---|---|
@@ -32,8 +32,8 @@ The whole setup is built from these parts only (no resistors, no extra sensors):
 | Aux / ADC self-test | PA1 | Arduino header **A1** (CN8) | - | jumper to GND or 3V3 |
 | Ground | GND | CN6 GND | GND | **mandatory** |
 
-Morpho pin numbers come from ST user manual UM1724. Always double-check
-the small labels printed next to the pins on your board.
+Morpho pin numbers are from ST user manual UM1724 and match the labels
+printed on the board.
 
 ## Circuits on the breadboard
 
@@ -56,18 +56,18 @@ the small labels printed next to the pins on your board.
   transistor behaves like a diode. PA4 is configured as an input with its
   internal pull-up (30-50 kΩ), which feeds roughly 50-90 µA into the
   junction. The base-emitter voltage (about 0.6 V) falls by about 2 mV for
-  every +1 °C. Warm the transistor between your fingers and watch `diode=`
-  change; use `cal <°C>` to set the reference point. The capacitor filters
+  every +1 °C. Warming the transistor between two fingers is enough to see
+  `diode=` move; `cal <°C>` sets the reference point. The capacitor filters
   noise.
   (Pin order differs by part: BC547 is C-B-E, 2N2222/2N3904 are E-B-C
-  looking at the flat side. Check your datasheet.)
+  looking at the flat side.)
 * **Aux input:** with no resistors, PA1 is used as an ADC self-test. On GND
   it must read close to 0 mV, on 3V3 it must read close to `vdda`, which
   checks the VREFINT-based VDDA calculation end to end.
 * **I²C pull-ups:** there are no resistors, so the firmware enables the
   internal pull-ups on PB8/PB9 and the ESP32 sketch enables its own. Together
-  they are about 20 kΩ, enough for 100 kHz on short jumper wires. If you see
-  NACKs or timeouts in `diag`, use shorter wires or drop the bus to 50 kHz.
+  they are about 20 kΩ, enough for 100 kHz on short jumper wires. NACKs or
+  timeouts in `diag` point to wires that are too long; the fallback is 50 kHz.
 
 ## Logic analyser hookup (8-channel USB analyser + PulseView)
 
@@ -81,5 +81,5 @@ the small labels printed next to the pins on your board.
 | D5 | MISO (PB14) | |
 | GND | GND | - |
 
-Sample rate: at least **8 MHz** (SPI runs at 1.31 MHz). Capture 1 s, then add
-the I²C and SPI decoders. Save screenshots into `docs/images/`.
+Sample rate: at least **8 MHz** (SPI runs at 1.31 MHz), 1 s captures with
+the I²C and SPI decoders. Screenshots go into `docs/images/`.
