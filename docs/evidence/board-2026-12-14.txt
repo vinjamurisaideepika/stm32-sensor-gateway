@@ -3,8 +3,8 @@ Board run, 2026-12-14 - NUCLEO-F446RE on real hardware
 
 Setup
 -----
-- NUCLEO-F446RE alone on the ST-LINK USB (JP5 = U5V). ESP32-S3 not connected,
-  so the I2C and SPI sensors are OFFLINE in every run below.
+- NUCLEO-F446RE alone on the ST-LINK USB (JP5 = U5V). No I2C/SPI device
+  attached, so the I2C and SPI sensors are OFFLINE in every run below.
 - A0 (transistor sensor) unconnected/floating, A1 jumpered to GND or 3V3 as noted.
 - Firmware: this repository at commit 3fce5ef, built on macOS with
   Arm GNU Toolchain 16.2.rel1 (make -C tools/ci), flashed by copying
@@ -97,5 +97,5 @@ $ arm-none-eabi-objdump -d --disassemble=diag_inject tools/ci/build/firmware.elf
 Not measured in this run
 ------------------------
 - Lab 4 UART counters after the overrun (no diag output captured).
-- Lab 2 / Lab 3 logic-analyser captures (need the ESP32-S3 wired).
+- Lab 2 / Lab 3 logic-analyser captures.
 - Lab 1 step 5 (DISDEFWBUF) and the GDB session.

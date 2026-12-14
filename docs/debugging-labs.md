@@ -7,7 +7,7 @@ the exact steps and tool commands for each case. Each lab ends with its
 by calculation, and what is still in hardware validation (board + logic
 analyser).
 
-Setup for all labs: NUCLEO-F446RE + ESP32-S3 wired as in [wiring.md](wiring.md),
+Setup for all labs: NUCLEO-F446RE wired as in [wiring.md](wiring.md),
 serial terminal at 115200 baud, logic analyser hooked up as in the wiring table.
 
 ---
@@ -83,13 +83,16 @@ Status:
 
 ## Lab 2 - I²C bus stuck low after a reset
 
+This lab needs an I²C slave on the bus. Without one, I hold SDA low with a
+jumper to GND to test the detection and recovery path (see Status).
+
 1. `rate 100` so I²C reads happen 10 times per second.
 2. Trigger the analyser on SDA falling, then press the black RESET button on
    the Nucleo a few times. Sooner or later the reset lands in the middle of a
    read byte.
 3. In the capture: the MCU stops clocking in the middle of a byte. If the
    slave was sending a 0 bit at that moment it keeps SDA low, waiting for
-   SCL. (The ESP32 slave may instead time out and release SDA by itself; the
+   SCL. (Some slaves instead time out and release SDA by themselves; the
    capture shows which of the two happens.) After boot, `[i2c] SDA held low at boot` and `diag` show the
    recovery.
 4. Control run: comment out the recovery call in `vsensor_i2c_init()`/`vsensor_i2c_read()`,
@@ -103,8 +106,11 @@ Status:
 
 ## Lab 3 - SPI mode mismatch
 
+Steps 1-5 need an SPI slave that sends the framed data; the host simulation
+covers them. The CS→SCK measurement only needs the master side.
+
 1. `spi` - note a good frame: `A5 <seq> ... <xor>`.
-2. `spi mode 1` (CPHA = 1, the ESP32 still runs mode 0).
+2. `spi mode 1` (CPHA = 1, the sensor still runs mode 0).
 3. `diag` shows `header` errors rising, the SPI sensor goes OFFLINE after
    3 bad frames, LED blinks fast. `spi` shows the shifted bytes.
 4. In PulseView decode once with mode 0 and once with mode 1: the same
@@ -112,7 +118,7 @@ Status:
 5. `spi mode 0` - the sensor comes back ONLINE within 2 s (retry period).
 
 Variation: set `VSENSOR_SPI_CS_SETUP_US` to `0`, rebuild, and check whether
-the ESP32 slave still answers in time. Measure CS↓ → first SCK edge.
+the slave still answers in time. Measure CS↓ → first SCK edge.
 
 Status:
 - Simulation (`tools/sim/gateway_sim.c`, MISO shifted by one bit for 5 s):
@@ -192,4 +198,4 @@ Status:
 - Board, both digital sensors offline: `timing: sample 1985 us (max 2163),
   output 8474 us (max 8480)`. The 95-character text line + CRLF takes
   8.47 ms against 97 × 86.8 µs = 8.42 ms calculated. Format/rate comparison
-  and the numbers with the ESP32 wired are still to do.
+  are still to do.
