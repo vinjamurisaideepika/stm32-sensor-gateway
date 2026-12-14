@@ -90,7 +90,9 @@ flowchart LR
     LA -.-> SPI
 ```
 
-![My bench: NUCLEO-F446RE and the 2N2222 on a breadboard](docs/images/bench/bench-overview.jpg)
+| My bench | The board running |
+|---|---|
+| ![NUCLEO-F446RE and the 2N2222 on a breadboard](docs/images/bench/bench-overview.jpg) | ![NUCLEO-F446RE close-up with its LEDs on](docs/images/bench/bench-board-closeup.jpg) |
 
 - Parts list, pin map, more bench photos, breadboard circuits and analyser hookup: [docs/wiring.md](docs/wiring.md)
 - No resistors needed: the transistor sensor is biased by the internal
