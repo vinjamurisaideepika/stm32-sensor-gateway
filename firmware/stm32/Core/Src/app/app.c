@@ -238,7 +238,7 @@ static void cmd_spi(const char *arg1, const char *arg2)
     if (arg1 != NULL && strcmp(arg1, "mode") == 0 && arg2 != NULL) {
         long mode = strtol(arg2, NULL, 10);
         if (vsensor_spi_set_mode((uint8_t)mode) == HAL_OK && mode >= 0) {
-            printf("SPI mode = %ld (CPOL=%ld CPHA=%ld); the emulator expects mode 0\r\n",
+            printf("SPI mode = %ld (CPOL=%ld CPHA=%ld); the sensor protocol uses mode 0\r\n",
                    mode, (mode >> 1) & 1, mode & 1);
         } else {
             printf("error: mode must be 0..3\r\n");

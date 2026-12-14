@@ -1,10 +1,10 @@
 /**
  * @file    drv_vsensor_spi.h
- * @brief   Driver for the "virtual accelerometer" on SPI (emulated by ESP32-S3).
+ * @brief   Driver for an SPI accelerometer-style sensor with a framed protocol.
  *
  * Protocol: the STM32 (master) pulls CS low and clocks 9 bytes.
  *   MOSI: 0x01 (READ_FRAME command) followed by 8 x 0x00
- *   MISO: a 9-byte frame prepared in advance by the ESP32 (see vsensor_codec.h)
+ *   MISO: a 9-byte frame prepared in advance by the sensor (see vsensor_codec.h)
  */
 #ifndef APP_DRV_VSENSOR_SPI_H
 #define APP_DRV_VSENSOR_SPI_H
@@ -14,8 +14,8 @@
 #include <stdint.h>
 
 #define VSENSOR_SPI_CMD_READ    0x01u
-/* Time between CS falling and the first SCK edge. The ESP32 SPI slave is a
- * software-assisted peripheral and needs a moment to arm after CS. */
+/* Time between CS falling and the first SCK edge. A slave that prepares its
+ * frame in software after CS falls needs a moment to arm. */
 #define VSENSOR_SPI_CS_SETUP_US 10u
 
 typedef struct {
