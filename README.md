@@ -73,8 +73,6 @@ flowchart LR
     end
     TR["2N2222 as temperature sensor<br/>(bias: PA4 internal pull-up)"] --> ADC
     AUX["PA1 jumper<br/>GND / 3V3 self-test"] --> ADC
-    SIM["host simulation<br/>I2C/SPI sensor data"] -.->|same codec| I2C
-    SIM -.-> SPI
     UART <-->|USB| PC["PC: terminal or<br/>gateway_bridge.py"]
     PC -->|MQTT| BROKER["MQTT broker"]
     LA["8-ch logic analyser<br/>PulseView"] -.-> I2C
