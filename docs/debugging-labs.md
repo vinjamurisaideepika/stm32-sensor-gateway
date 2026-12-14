@@ -72,8 +72,14 @@ Status:
   busread → `CFSR=0x00008200 FORCED PRECISERR BFARVALID`, `BFAR=0x60000000`,
   addr2line → the faulting line. div0 → `DIVBYZERO`, undef → `UNDEFINSTR`.
   Full log: [evidence/qemu-hardfault.txt](evidence/qemu-hardfault.txt).
-- QEMU has no write buffer, so buswrite is precise there. The imprecise
-  case (steps 3-5) is in hardware validation.
+- QEMU has no write buffer, so buswrite is precise there.
+- Board ([board log](evidence/board-2026-12-14.txt)): steps 1-3 done.
+  busread → `PRECISERR BFARVALID`, `BFAR=0x20100000`, addr2line →
+  `diag_inject diag.c:233`. buswrite → `IMPRECISERR`, no BFAR,
+  `PC=0x080014DC`; objdump shows the failing `str r3, [r2]` at `0x080014FC`
+  plus two more executed instructions (branch, `movs r0, #1`) before the
+  fault was taken. R2/R3 still hold the address and `0xDEADBEEF`.
+- Not done yet: step 4 under GDB and step 5 (DISDEFWBUF).
 
 ## Lab 2 - I²C bus stuck low after a reset
 
@@ -130,7 +136,9 @@ terminal, continue. Without the fix the console is dead from then on.
 Status:
 - Checked in the HAL source: `HAL_UART_IRQHandler()` calls
   `UART_EndRxTransfer()` on `HAL_UART_ERROR_ORE` before the error callback.
-- Hardware validation in progress: `diag` uart counters after the lab.
+- Hardware validation in progress: `diag` uart counters after the lab
+  (the console going deaf was seen on the board, but no `diag` output was
+  captured yet).
 
 ## Lab 5 - Watchdog, and why breakpoints used to reset the board
 
@@ -142,21 +150,32 @@ Status:
 
 Status:
 - Calculated: 4.0 s at 32 kHz LSI, range 2.7 s (47 kHz) to 7.5 s (17 kHz).
-- Hardware validation in progress: measured time to reset.
+- Board: step 1 done. The board resets by itself and prints
+  `reset cause: independent watchdog`. Hand-timed with a phone stopwatch
+  from the command to LD2 blinking again: 6.4 s (one run, includes reboot
+  and reaction time), consistent with the range above but not a precise
+  timeout measurement. Step 2 not done yet.
 
-## Lab 6 - Internal temperature sensor reads far too high/low
+## Lab 6 - Internal temperature sensor sampling time
 
 1. Note `mcu=` in the text output (room temperature + a few degrees is normal
    for the die).
 2. In `drv_adc_sensors.c` change the TEMPSENSOR sampling time from
    `ADC_SAMPLETIME_480CYCLES` to `ADC_SAMPLETIME_3CYCLES`, rebuild, compare.
 3. The datasheet requires ≥ 10 µs sampling for the sensor; 3 cycles at 21 MHz
-   is 0.14 µs, so the sample capacitor does not settle.
+   is 0.14 µs, far below the spec.
+4. Set `OVERSAMPLE` to `1` and compare again, so the 8-sample average cannot
+   hide a slow first conversion. Restore both lines afterwards.
 
 Status:
 - Calculated: 3 cycles at 21 MHz = 0.14 µs, 480 cycles = 22.9 µs (need ≥ 10 µs).
 - Unit test `test_mcu_temp_compensates_vdda` checks the VDDA correction.
-- Hardware validation in progress: readings with both settings.
+- Board ([board log](evidence/board-2026-12-14.txt)): no measurable
+  difference at room temperature. 480 cycles: 29.7–30.3 °C, 3 cycles:
+  30.3–30.7 °C. Repeated with `OVERSAMPLE 1` to rule out the averaging
+  hiding a slow first conversion: 29.7–30.3 °C. On this chip the short
+  sampling time does not visibly break the reading; ≥ 10 µs is the
+  condition for ST's guaranteed accuracy.
 
 ## Lab 7 - Where does the time go? (DWT cycle counter)
 
@@ -170,4 +189,7 @@ Status:
 - Host run (`tools/sim/line_timing.c`): text line 125 chars = 10.9 ms,
   CSV 64 = 5.6 ms, JSON 184 = 16.0 ms at 115200 baud
   ([evidence/line-timing.txt](evidence/line-timing.txt)).
-- Hardware validation in progress: DWT numbers from `diag`.
+- Board, both digital sensors offline: `timing: sample 1985 us (max 2163),
+  output 8474 us (max 8480)`. The 95-character text line + CRLF takes
+  8.47 ms against 97 × 86.8 µs = 8.42 ms calculated. Format/rate comparison
+  and the numbers with the ESP32 wired are still to do.
