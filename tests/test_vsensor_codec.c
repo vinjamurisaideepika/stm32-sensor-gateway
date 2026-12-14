@@ -1,7 +1,7 @@
 #include "test_framework.h"
 #include "app/vsensor_codec.h"
 
-/* Build a valid SPI frame the same way the ESP32 emulator does. */
+/* Build a valid SPI frame the way the sensor side packs it. */
 static void make_frame(uint8_t f[9], uint8_t seq, int16_t x, int16_t y, int16_t z)
 {
     f[0] = 0xA5; f[1] = seq;

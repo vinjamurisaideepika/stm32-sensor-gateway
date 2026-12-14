@@ -1,9 +1,11 @@
 /**
  * @file    drv_vsensor_i2c.h
- * @brief   Driver for the "virtual environment sensor" on I2C.
+ * @brief   Driver for an I2C environment sensor with a register map.
  *
- * The sensor is emulated by the ESP32-S3 (see firmware/esp32s3_sensor_emulator).
- * It behaves like a typical real I2C sensor with a register map:
+ * The protocol is my own definition and behaves like a typical I2C sensor.
+ * It is exercised by the host simulation (tools/sim); on the board no device
+ * is attached yet, so the driver's error paths (NACK, bus recovery) are what
+ * I test there. Register map:
  *
  *   Reg  | Name      | Description
  *   -----+-----------+--------------------------------------------------

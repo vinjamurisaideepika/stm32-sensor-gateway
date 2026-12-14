@@ -1,7 +1,7 @@
 /*
  * Host simulation of the gateway data path.
  *
- * Generates the same signals as the ESP32 emulator sketch, packs them into
+ * Generates sensor signals (temperature, humidity, acceleration), packs them into
  * the real I2C register block / SPI frame bytes, and pushes them through
  * the firmware's own vsensor_codec, sensor_health and telemetry modules.
  * Output: one JSON line per sample (like `format json` on the board) plus
@@ -88,7 +88,7 @@ int main(void)
         /* ADC part is not simulated (needs real analog input). */
         s.adc_valid = false;
 
-        /* I2C: the emulator updates its registers every 500 ms. */
+        /* I2C: the simulated sensor updates its registers every 500 ms. */
         if (n % 5 == 0) {
             counter++;
         }

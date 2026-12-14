@@ -76,9 +76,10 @@ HAL_StatusTypeDef adc_sensors_read(adc_readings_t *out)
 {
     uint16_t raw_vref, raw_ts, raw_diode, raw_aux;
 
-    /* Internal channels need a long sampling time (t_S >= 10 us for the
-     * temperature sensor): 480 cycles at 21 MHz ADC clock = 22.9 us.
-     * With the default 3 cycles the reading is tens of degrees off. */
+    /* Internal channels get the specified sampling time (t_S >= 10 us for
+     * the temperature sensor): 480 cycles at 21 MHz ADC clock = 22.9 us.
+     * On my board 3 cycles read the same at room temperature (see Lab 6),
+     * but only >= 10 us is covered by the datasheet accuracy. */
     if (read_channel(ADC_CHANNEL_VREFINT, ADC_SAMPLETIME_480CYCLES, &raw_vref) != HAL_OK ||
         read_channel(ADC_CHANNEL_TEMPSENSOR, ADC_SAMPLETIME_480CYCLES, &raw_ts) != HAL_OK ||
         read_channel(ADC_CHANNEL_0, ADC_SAMPLETIME_144CYCLES, &raw_diode) != HAL_OK ||

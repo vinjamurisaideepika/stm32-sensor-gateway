@@ -1,0 +1,101 @@
+Board run, 2026-12-14 - NUCLEO-F446RE on real hardware
+=======================================================
+
+Setup
+-----
+- NUCLEO-F446RE alone on the ST-LINK USB (JP5 = U5V). No I2C/SPI device
+  attached, so the I2C and SPI sensors are OFFLINE in every run below.
+- A0 (transistor sensor) unconnected/floating, A1 jumpered to GND or 3V3 as noted.
+- Firmware: this repository at commit 3fce5ef, built on macOS with
+  Arm GNU Toolchain 16.2.rel1 (make -C tools/ci), flashed by copying
+  firmware.bin to the NOD_F446RE USB drive. Console: screen, 115200 8N1.
+
+Build (Arm GNU Toolchain 16.2.rel1)
+-----------------------------------
+             RAM:        3136 B       128 KB      2.39%
+           FLASH:       29324 B       512 KB      5.59%
+   text    data     bss     dec     hex
+  29184     128    3016   32328    7e48
+
+Telemetry, text format, 1 s period
+----------------------------------
+[214081 ms] ADC vdda=3321mV mcu=30.00C diode=1150/20.00C aux=1050mV | I2C offline | SPI offline
+(diode/aux values move because A0/A1 are floating in this run)
+
+diag after ~213 s
+-----------------
+reset cause: power-on, boot #1
+last HardFault: none
+timing: sample 1985 us (max 2163), output 8474 us (max 8480)
+i2c : reads=106 hal_err=107 timeout=0 busy=0 range=0 recover=0 last_err=0x4
+spi : mode=0 frames=0 hal_err=0 header=107 checksum=0 range=0 missed=0
+uart: rx=25 dropped=0 errors=0 overrun=0 rearmed=0 last_err=0x0
+
+- output 8474 us for a 95-character line + CRLF; 97 x 10 bits / 115200 = 8.42 ms.
+- i2c last_err=0x4 = HAL_I2C_ERROR_AF: address 0x48 not acknowledged (no slave).
+- spi header=107: every frame rejected by the 0xA5 header check (no slave on MISO).
+- sample 1985 us includes the failing I2C/SPI attempts (sensors offline).
+
+ADC self-test on PA1 (A1)
+-------------------------
+A1 -> 3V3: ADC vdda=3321mV ... aux=3320mV   (2 consecutive lines)
+A1 -> GND: ADC vdda=3321mV ... aux=0mV      (2 consecutive lines)
+
+Lab 6 - TEMPSENSOR sampling time (A1 on GND, board idle on the desk)
+---------------------------------------------------------------------
+480 cycles, OVERSAMPLE 8 (as committed): mcu = 29.68 .. 30.32 C
+3 cycles,   OVERSAMPLE 8               : mcu = 30.32 .. 30.65 C  (7 lines)
+3 cycles,   OVERSAMPLE 1               : mcu = 29.68 .. 30.32 C  (11 lines)
+-> no measurable difference on this chip at room temperature, even without averaging.
+
+Lab 5 - watchdog (fault hang)
+-----------------------------
+main loop hangs now; IWDG resets in ~4000 ms
+=== STM32 Embedded Sensor Gateway v1.1.0 (NUCLEO-F446RE) ===
+SYSCLK = 84 MHz, reset cause: independent watchdog, boot #3
+Hand-timed with a phone stopwatch from Enter until LD2 blinked again: 6.42 s
+(one run; includes the reboot and reaction time).
+
+Lab 1 - precise bus fault (fault busread)
+-----------------------------------------
+reading 0x20100000 ...
+=== STM32 Embedded Sensor Gateway v1.1.0 (NUCLEO-F446RE) ===
+SYSCLK = 84 MHz, reset cause: software, boot #4
+!!! previous run ended in a HardFault:
+  CFSR=0x00008200 HFSR=0x40000000 -> FORCED PRECISERR BFARVALID
+  PC=0x080014D4 LR=0x08002727 xPSR=0x61000000 EXC_RETURN=0xFFFFFFF9
+  R0=0x00000015 R1=0x00000000 R2=0x22400000 R3=0x12000000 R12=0x2001FE9B
+  BFAR=0x20100000 (address that caused the bus fault)
+
+$ arm-none-eabi-addr2line -f -e tools/ci/build/firmware.elf 0x080014D4 0x08002727
+diag_inject
+.../firmware/stm32/Core/Src/app/diag.c:233
+HAL_Delay
+.../tools/ci/vendor/stm32f4xx_hal_driver/Src/stm32f4xx_hal.c:401 (discriminator 2)
+
+Lab 1 - imprecise bus fault (fault buswrite)
+--------------------------------------------
+writing 0x20100000 ...
+=== STM32 Embedded Sensor Gateway v1.1.0 (NUCLEO-F446RE) ===
+SYSCLK = 84 MHz, reset cause: software, boot #5
+!!! previous run ended in a HardFault:
+  CFSR=0x00000400 HFSR=0x40000000 -> FORCED IMPRECISERR
+  PC=0x080014DC LR=0x08002727 xPSR=0x21000000 EXC_RETURN=0xFFFFFFF9
+  R0=0x00000001 R1=0x00000000 R2=0x20100000 R3=0xDEADBEEF R12=0x2001FE9B
+  note: IMPRECISE - PC is *after* the faulting store. Set
+        SCnSCB->ACTLR DISDEFWBUF to make bus faults precise.
+
+$ arm-none-eabi-objdump -d --disassemble=diag_inject tools/ci/build/firmware.elf
+ 80014da:  2001       movs  r0, #1
+ 80014dc:  b004       add   sp, #16          <- stacked PC
+ ...
+ 80014f8:  4a25       ldr   r2, [pc, #148]   ; 0x20100000
+ 80014fa:  4b29       ldr   r3, [pc, #164]   ; 0xDEADBEEF
+ 80014fc:  6013       str   r3, [r2, #0]     <- the failing store
+ 80014fe:  e7ec       b.n   80014da
+
+Not measured in this run
+------------------------
+- Lab 4 UART counters after the overrun (no diag output captured).
+- Lab 2 / Lab 3 logic-analyser captures.
+- Lab 1 step 5 (DISDEFWBUF) and the GDB session.

@@ -1,6 +1,6 @@
 /**
  * @file    drv_vsensor_i2c.c
- * @brief   I2C driver for the ESP32-emulated environment sensor.
+ * @brief   I2C driver for the environment sensor (see drv_vsensor_i2c.h).
  *
  * HAL_I2C_Mem_Read() performs the classic sensor transaction:
  *   START, addr+W, register, REPEATED START, addr+R, data..., NACK, STOP
