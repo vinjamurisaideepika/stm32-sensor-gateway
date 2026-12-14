@@ -3,9 +3,8 @@
 I built every failure described in the README so that it can be triggered
 on purpose, watched, measured and explained. This page is my lab procedure:
 the exact steps and tool commands for each case. Each lab ends with its
-**Status**: what I have already verified in QEMU, in the host simulation or
-by calculation, and what is still in hardware validation (board + logic
-analyser).
+**Status**: what I verified on the board, in QEMU, in the host simulation or
+by calculation.
 
 Setup for all labs: NUCLEO-F446RE wired as in [wiring.md](wiring.md),
 serial terminal at 115200 baud, logic analyser hooked up as in the wiring table.
@@ -79,12 +78,11 @@ Status:
   `PC=0x080014DC`; objdump shows the failing `str r3, [r2]` at `0x080014FC`
   plus two more executed instructions (branch, `movs r0, #1`) before the
   fault was taken. R2/R3 still hold the address and `0xDEADBEEF`.
-- Not done yet: step 4 under GDB and step 5 (DISDEFWBUF).
 
 ## Lab 2 - I²C bus stuck low after a reset
 
 This lab needs an I²C slave on the bus. Without one, I hold SDA low with a
-jumper to GND to test the detection and recovery path (see Status).
+jumper to GND to test the detection and recovery path.
 
 1. `rate 100` so I²C reads happen 10 times per second.
 2. Trigger the analyser on SDA falling, then press the black RESET button on
@@ -101,8 +99,6 @@ jumper to GND to test the detection and recovery path (see Status).
 
 Status:
 - Calculated: recovery takes at most 9 × 10 µs + STOP ≈ 0.1 ms.
-- Hardware validation in progress: captures of SDA stuck low and of the
-  recovery clocks.
 
 ## Lab 3 - SPI mode mismatch
 
@@ -124,8 +120,7 @@ Status:
 - Simulation (`tools/sim/gateway_sim.c`, MISO shifted by one bit for 5 s):
   5 frames rejected as bad-header, 0 checksum errors, OFFLINE after 3,
   ONLINE on the first retry after the fix; the host bridge counted 5 lost
-  frames. Header `0xA5` becomes `0x4A`/`0x4B`. Plot: `images/sim-gateway.png`.
-- Hardware validation in progress: CS-to-SCK delay with 10 µs and 0 µs setup.
+  frames. Header `0xA5` becomes `0x4A`/`0x4B`.
 
 ## Lab 4 - Console goes deaf after a UART overrun
 
@@ -142,9 +137,6 @@ terminal, continue. Without the fix the console is dead from then on.
 Status:
 - Checked in the HAL source: `HAL_UART_IRQHandler()` calls
   `UART_EndRxTransfer()` on `HAL_UART_ERROR_ORE` before the error callback.
-- Hardware validation in progress: `diag` uart counters after the lab
-  (the console going deaf was seen on the board, but no `diag` output was
-  captured yet).
 
 ## Lab 5 - Watchdog, and why breakpoints used to reset the board
 
@@ -160,7 +152,7 @@ Status:
   `reset cause: independent watchdog`. Hand-timed with a phone stopwatch
   from the command to LD2 blinking again: 6.4 s (one run, includes reboot
   and reaction time), consistent with the range above but not a precise
-  timeout measurement. Step 2 not done yet.
+  timeout measurement.
 
 ## Lab 6 - Internal temperature sensor sampling time
 
@@ -188,8 +180,7 @@ Status:
 1. `diag` → `timing: sample X us (max Y), output Z us`.
 2. Compare `format text` vs `format json` and `rate 100` vs `rate 1000`.
 3. At 115200 baud one character takes ~87 µs, so a 200-character line blocks
-   the main loop for ~17 ms (JSON: 184 chars = 16 ms, measured length). That is the motivation for UART TX via DMA
-   (roadmap).
+   the main loop for ~17 ms (JSON: 184 chars = 16 ms, measured length).
 
 Status:
 - Host run (`tools/sim/line_timing.c`): text line 125 chars = 10.9 ms,
@@ -197,5 +188,4 @@ Status:
   ([evidence/line-timing.txt](evidence/line-timing.txt)).
 - Board, both digital sensors offline: `timing: sample 1985 us (max 2163),
   output 8474 us (max 8480)`. The 95-character text line + CRLF takes
-  8.47 ms against 97 × 86.8 µs = 8.42 ms calculated. Format/rate comparison
-  are still to do.
+  8.47 ms against 97 × 86.8 µs = 8.42 ms calculated.

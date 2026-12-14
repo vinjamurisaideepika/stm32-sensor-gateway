@@ -12,7 +12,7 @@ The whole setup uses only these parts (no resistors, no extra sensor modules):
 |---|---|
 | NUCLEO-F446RE | the gateway (on-board ST-LINK = flashing, GDB and USB serial) |
 | 2N2222 NPN transistor (BC547 / 2N3904 work too) | temperature sensor (base-emitter junction) |
-| Ceramic capacitor, ~100 nF | noise filter on the transistor sensor |
+| Ceramic capacitor, ~100 nF | optional noise filter on the transistor sensor (not fitted in my recordings) |
 | Breadboard + jumper wires | connections |
 | USB logic analyser (8 ch) + PulseView | looking at I²C, SPI, CS timing |
 
@@ -68,8 +68,13 @@ resized, with brightness and contrast adjusted and metadata removed.
   internal pull-up (30-50 kΩ), which feeds roughly 50-90 µA into the
   junction. The base-emitter voltage (about 0.6 V) falls by about 2 mV for
   every +1 °C. Warming the transistor between two fingers is enough to see
-  `diode=` move; `cal <°C>` sets the reference point. The capacitor filters
-  noise.
+  `diode=` move; `cal <°C>` sets the reference point. The optional capacitor
+  filters noise; without it my readings vary by about ±2 mV.
+* **Why the absolute value is not exact:** the internal pull-up is specified
+  as 30-50 kΩ, and it changes from chip to chip and with temperature, so the
+  bias current (and with it the 0 °C point of the junction) is not known
+  precisely. The change of about -2 mV/°C depends much less on the current,
+  which is why I only use the change.
   (Pin order differs by part: BC547 is C-B-E, 2N2222/2N3904 are E-B-C
   looking at the flat side.)
 * **Aux input:** with no resistors, PA1 is used as an ADC self-test. On GND

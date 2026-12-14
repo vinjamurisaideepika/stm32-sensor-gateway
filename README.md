@@ -11,15 +11,33 @@ checks every reading, tracks the health of each sensor and forwards the data
 over **UART** to a PC, where my Python bridge writes **CSV** or publishes to
 **MQTT**. The firmware also has drivers for an **I²C and an SPI sensor**
 with a protocol I defined; I test those in a host simulation and, on the
-board, through their failure paths (no device answering, bus stuck low).
-The whole bench is a Nucleo, one 2N2222, one capacitor, a breadboard and
-jumper wires: no resistors and no sensor modules.
+board, through their failure path with no device answering.
+The whole bench is a Nucleo, one 2N2222, a breadboard and jumper wires:
+no resistors and no sensor modules.
 
 My focus was **making failures visible and debuggable**: a HardFault
 post-mortem that survives the reset, watchdog and reset-cause reporting, I²C
 bus recovery, per-bus error counters, DWT timing, and a `fault` command that
-reproduces each bug on purpose so I can study it with a logic analyser and
-GDB.
+reproduces each bug on purpose so I can study it on the board.
+Everything in the board results below I measured on my NUCLEO-F446RE.
+
+> **Scope and limitations**
+> - **No I²C or SPI device is connected.** Those drivers, the SPI mode
+>   mismatch case and the I²C bus recovery sequence are tested in the host
+>   simulation; on the board only the "no device answers" error path ran.
+> - **Board vs. simulation:** every result below is labelled **Board**,
+>   **QEMU**, **Simulation** or **Calculated**.
+> - **The 2N2222 is not calibrated.** Its bias comes from the PA4 internal
+>   pull-up (30–50 kΩ per the datasheet, varies from chip to chip and with
+>   temperature), and I have no reference thermometer. The readings show
+>   temperature *changes*, not absolute °C.
+> - **UART output is blocking:** one 95-character line holds the main loop
+>   for 8.47 ms (measured with DWT). TX via DMA is the obvious next
+>   optimisation.
+> - **No RTOS:** the firmware is a super-loop with a timer tick and
+>   interrupt-driven RX. A FreeRTOS port is a planned extension.
+> - **MQTT output** is implemented in the bridge but I have not used it with
+>   a broker on my bench.
 
 ![Board recording: 2N2222 thermometer warmed by my fingers](docs/images/board-diode-warming.png)
 
@@ -54,15 +72,14 @@ calibrated; only the change is meaningful.*
 - [Testing strategy](#testing-strategy)
 - [Measurements](#measurements)
 - [Repository layout](#repository-layout)
-- [Next steps](#next-steps)
 
 ## Features
 
 | Area | What is implemented |
 |---|---|
-| **ADC** | Internal temperature sensor, VREFINT (real VDDA), a diode-connected NPN transistor as thermometer (PA0, biased by an internal pull-up), auxiliary ADC self-test input (PA1). 8× oversampling, VDDA compensation, factory calibration values from system memory. |
-| **I²C** | Register-based sensor at 0x48 (`HAL_I2C_Mem_Read`, repeated START), WHO_AM_I check, range validation, **bus recovery** (9 SCL clocks + STOP) when the bus locks up, bus scan. |
-| **SPI** | 9-byte frames at 1.31 MHz, software chip select, header + XOR checksum, sequence-gap detection, raw-frame dump, run-time **SPI mode switch** for experiments. |
+| **ADC** | Internal temperature sensor, VREFINT (real VDDA), a diode-connected NPN transistor as thermometer (measured on A0 = PA0, biased by the internal pull-up of A2 = PA4), auxiliary ADC self-test input (PA1). 8× oversampling, VDDA compensation, factory calibration values from system memory. |
+| **I²C** | Register-based sensor at 0x48 (`HAL_I2C_Mem_Read`, repeated START), WHO_AM_I check, range validation, **bus recovery** (9 SCL clocks + STOP) when the bus locks up, bus scan. Tested in simulation. |
+| **SPI** | 9-byte frames at 1.31 MHz, software chip select, header + XOR checksum, sequence-gap detection, raw-frame dump, run-time **SPI mode switch** for experiments. Tested in simulation. |
 | **Timers / interrupts** | TIM6 10 Hz scheduler tick, EXTI button (B1) with debounce, interrupt-driven UART RX into a lock-free SPSC ring buffer. ISRs only set flags or copy one byte. |
 | **Reliability** | Sensor health state machine with hysteresis (3 failures → OFFLINE) and retry back-off; status LED (1 Hz healthy / 5 Hz degraded); IWDG watchdog. |
 | **Diagnostics** | Reset cause from `RCC_CSR`, boot counter and **HardFault record in backup SRAM**, CFSR/HFSR decoding, DWT cycle-counter timing, error counters for every bus. |
@@ -86,13 +103,28 @@ flowchart LR
     AUX["PA1 jumper<br/>GND / 3V3 self-test"] --> ADC
     UART <-->|USB| PC["PC: terminal or<br/>gateway_bridge.py"]
     PC -->|MQTT| BROKER["MQTT broker"]
-    LA["8-ch logic analyser<br/>PulseView"] -.-> I2C
-    LA -.-> SPI
 ```
 
 | My bench | The board running |
 |---|---|
 | ![NUCLEO-F446RE and the 2N2222 on a breadboard](docs/images/bench/bench-overview.jpg) | ![NUCLEO-F446RE close-up with its LEDs on](docs/images/bench/bench-board-closeup.jpg) |
+
+How the transistor is wired (diode-connected NPN, no resistor):
+
+```
+ A2 = PA4  (GPIO input, internal pull-up 30-50 kOhm to 3V3)  -> bias current
+   |
+   +------- A0 = PA0  (ADC input)                             -> measurement
+   |
+ C + B   (collector and base joined by the red wire)
+  2N2222
+   E
+   |
+  GND
+```
+
+PA4 only supplies the bias current through its pull-up; PA0 measures the
+base-emitter voltage (about 545 mV on my board). Both are on the same node.
 
 - Parts list, pin map, more bench photos, breadboard circuits and analyser hookup: [docs/wiring.md](docs/wiring.md)
 - No resistors needed: the transistor sensor is biased by the internal
@@ -102,7 +134,7 @@ flowchart LR
 For the digital sensors I defined the register map and frame format myself,
 so the host simulation can feed the firmware's own codec and inject faults
 on purpose. The STM32 drivers use the same HAL calls a real TMP117 /
-LIS3DH-style part would need, so a real module can be attached later.
+LIS3DH-style part would need.
 
 ## Firmware architecture
 
@@ -200,10 +232,9 @@ python -m pytest tools/host -q
 | `fault <name>` | inject a fault: `busread`, `buswrite`, `div0`, `undef`, `hang`, `uart` |
 | `clearfault`, `reboot` | forget the stored fault, software reset |
 
-Output formats (layout example; the values are illustrative, not a capture):
+Text output on my board, with the 2N2222 on A0 and no I²C/SPI device attached:
 ```
-[12000 ms] ADC vdda=3301mV mcu=31.25C diode=612/25.00C aux=1650mV | I2C T=23.10C RH=45.20% #17 | SPI a=(12,-980,150)mg #42
-{"t_ms":12000,"vdda_mv":3301,"mcu_c":31.25,"diode_mv":612,"diode_c":25.00,"aux_mv":1650,"i2c_t_c":23.10,"i2c_rh":45.20,"i2c_cnt":17,"spi_seq":42,"ax_mg":12,"ay_mg":-980,"az_mg":150}
+[18081 ms] ADC vdda=3321mV mcu=27.07C diode=545/24.00C aux=845mV | I2C offline | SPI offline
 ```
 
 Output of the host simulation (`tools/sim/gateway_sim`), which runs the
@@ -244,9 +275,7 @@ PulseView commands are in **[docs/debugging-labs.md](docs/debugging-labs.md)**.
 > ([board log](docs/evidence/board-2026-12-14.txt)),
 > **QEMU** = run on an emulated Cortex-M4,
 > **Simulation** = firmware modules run on the PC with injected faults,
-> **Calculated** = from datasheet values and the code, **Hardware validation
-> in progress** = needs the logic analyser (or an I²C/SPI device on the
-> bus); I have the procedure in the labs and add the captures as I make them.
+> **Calculated** = from datasheet values and the code.
 > All outputs are in [docs/evidence/](docs/evidence). The QEMU and simulation
 > files are regenerated by `tools/sim/run_all.sh`; the board log is a capture
 > from the bench.
@@ -261,7 +290,8 @@ PulseView commands are in **[docs/debugging-labs.md](docs/debugging-labs.md)**.
 - **The trap:** `fault buswrite` produces an **IMPRECISE** bus fault: the
   write sat in the write buffer and failed after the CPU had moved on, so the
   stacked PC points *after* the guilty store and BFAR is invalid. The decoder
-  flags this; I set `ACTLR.DISDEFWBUF` while debugging to make it precise.
+  flags this. Setting `ACTLR.DISDEFWBUF` turns the write buffer off, which
+  makes such faults precise (Cortex-M4 TRM).
 - **Code:** [`diag.c`](firmware/stm32/Core/Src/app/diag.c), [`fault_decode.c`](firmware/stm32/Core/Src/app/fault_decode.c)
 - **QEMU result** (same naked handler + firmware decoder on an emulated
   Cortex-M4, [`tools/sim/qemu_fault`](tools/sim/qemu_fault),
@@ -319,8 +349,8 @@ PulseView commands are in **[docs/debugging-labs.md](docs/debugging-labs.md)**.
 - **Code:** [`drv_vsensor_i2c.c`](firmware/stm32/Core/Src/app/drv_vsensor_i2c.c)
 - **Calculated:** worst case 9 clocks × 10 µs + STOP ≈ 0.1 ms, so recovery
   fits easily in one sample period.
-- **Hardware validation in progress:** PulseView capture of SDA held low and
-  of the recovery clocks (procedure: [Lab 2](docs/debugging-labs.md#lab-2---ic-bus-stuck-low-after-a-reset)).
+- **Evidence level:** design and calculation. I have no I²C device on my
+  bench, so the recovery has not run against a real stuck slave.
 
 ### 3. SPI data is garbage: clock mode mismatch
 - **Symptom:** accelerometer values jump randomly or the sensor goes OFFLINE.
@@ -345,9 +375,6 @@ PulseView commands are in **[docs/debugging-labs.md](docs/debugging-labs.md)**.
   back on the first retry, and the host bridge counted the 5 lost frames. The
   header `0xA5` arrives as `0x4A`/`0x4B`.
 
-  ![Host simulation](docs/images/sim-gateway.png)
-- **Hardware validation in progress:** CS→SCK delay with the analyser.
-
 ### 4. Console stops responding after a breakpoint (UART overrun)
 - **Symptom:** after halting at a breakpoint and typing in the terminal, the
   console never echoes again. Streaming output still works.
@@ -362,7 +389,6 @@ PulseView commands are in **[docs/debugging-labs.md](docs/debugging-labs.md)**.
 - **Checked in the HAL source:** `HAL_UART_IRQHandler()` in
   `stm32f4xx_hal_uart.c` calls `UART_EndRxTransfer()` when `HAL_UART_ERROR_ORE`
   is set, then the error callback. That is exactly why RX stops.
-- **Hardware validation in progress:** `diag` uart counters after Lab 4.
 
 ### 5. Watchdog: recovering from hangs without breaking debugging
 - **Symptom A:** a hang (e.g. an endless wait on a flag) freezes the gateway
@@ -405,6 +431,23 @@ PulseView commands are in **[docs/debugging-labs.md](docs/debugging-labs.md)**.
   keep 480 cycles because it is the specified setting and costs only
   ~23 µs per conversion, and I corrected the claim in the code comment.
 
+### 7. Host side: an empty CSV after a 3-minute recording
+- **Symptom:** I recorded the 2N2222 for 3½ minutes with
+  `gateway_bridge.py --csv`, and the file had 0 lines.
+- **How I found it:** Ctrl+C only printed `^C` and `^M`. An earlier `screen`
+  session had left the terminal in raw mode, so Ctrl+C was sent as a
+  character instead of stopping the script. I closed the window, which
+  killed the bridge. The rows were still in Python's file buffer and never
+  reached the disk.
+- **Fix:** the bridge flushes the CSV after every sample, so a killed
+  process loses at most the line being written. In a fresh terminal a
+  10-second test gave `samples=33 bad_lines=0`, and the full recording gave
+  242 samples (the plot at the top).
+- **Related bench lesson:** `[screen is terminating]` meant a second `screen`
+  still held the serial port, and my typing went to the wrong window. One
+  terminal per port.
+- **Code:** [`gateway_bridge.py`](tools/host/gateway_bridge.py)
+
 ### Bugs caught by unit tests before reaching the board
 - Small negative fixed-point values losing their sign (`-5` centi-°C printed
   as `0.05`) → `test_format_small_negative_keeps_sign`
@@ -424,7 +467,7 @@ PulseView commands are in **[docs/debugging-labs.md](docs/debugging-labs.md)**.
 | Build | Cross-compile with `-Wall -Wextra -Werror`, memory usage printed | CI |
 | Emulation | HardFault handler + decoder on a QEMU Cortex-M4 | [`tools/sim/qemu_fault`](tools/sim/qemu_fault) |
 | Simulation | Codec, health and telemetry with injected bus faults → bridge → plot | [`tools/sim`](tools/sim) |
-| On target | Debugging labs with logic analyser and GDB | [docs/debugging-labs.md](docs/debugging-labs.md) |
+| On target | Fault injection, watchdog, ADC self-test and a 2N2222 recording on my NUCLEO-F446RE | [docs/debugging-labs.md](docs/debugging-labs.md), [board log](docs/evidence/board-2026-12-14.txt) |
 
 ## Measurements
 
@@ -463,20 +506,11 @@ docs/
   cubemx-config.md            CubeMX settings
   debugging-labs.md           lab procedure for every case study
   evidence/                   generated test, QEMU and simulation outputs
-  images/                     plots and screenshots
+  images/                     board plot and bench photos
 ```
-
-## Next steps
-- Logic-analyser captures of the I²C recovery clocks and the SPI CS→SCK
-  delay, and the UART counters after Lab 4 (procedures are ready in the labs)
-- Attach a real I²C/SPI sensor module to the existing drivers
-- UART TX via DMA with a TX ring buffer (Lab 7 shows why: blocking `printf`
-  costs milliseconds per line)
-- ADC scan mode with DMA instead of polling 4 channels
-- FreeRTOS port: sensor tasks + queue to a UART task, stack watermark checks
 
 ## Tech stack
 
 C11 · STM32 HAL / CMSIS · Cortex-M4 · ADC, I²C, SPI, UART, EXTI, TIM, IWDG, DWT ·
-GDB / OpenOCD · PulseView · QEMU · Python (pyserial, paho-mqtt, pytest) ·
+arm-none-eabi binutils (addr2line, objdump) · QEMU · Python (pyserial, paho-mqtt, pytest) ·
 GitHub Actions.

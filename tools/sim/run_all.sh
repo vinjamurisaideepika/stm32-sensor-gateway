@@ -36,7 +36,7 @@ gcc -std=c11 -O1 -I"$INC" tools/sim/line_timing.c "$SRC"/telemetry.c "$SRC"/fixe
 build/sim/gateway_sim > build/sim/sim.log 2> "$OUT/gateway-sim-summary.txt"
 python3 tools/host/gateway_bridge.py --replay build/sim/sim.log --csv build/sim/sim.csv \
   2> "$OUT/gateway-bridge-replay.txt"
-python3 tools/sim/plot_sim.py build/sim/sim.csv docs/images/sim-gateway.png
+python3 tools/sim/plot_sim.py build/sim/sim.csv build/sim/sim-gateway.png
 build/sim/line_timing > "$OUT/line-timing.txt"
 head -3 build/sim/sim.log > "$OUT/json-sample.txt"
 
