@@ -43,6 +43,8 @@ def main(argv=None):
     ax[0].set_title("lower voltage = warmer (about -2 mV/°C)", fontsize=9, loc="left")
     ax[1].plot(t, mcu, ".-", lw=1, ms=3, color="tab:gray")
     ax[1].set_ylabel("MCU sensor [°C]")
+    mid = sum(mcu) / len(mcu)
+    ax[1].set_ylim(mid - 1.5, mid + 1.5)  # steps of ~0.33 °C are one ADC count
     ax[1].set_xlabel("time since start of recording [s]")
     if args.held:
         ax[0].axvspan(*args.held, color="tab:red", alpha=0.12,
