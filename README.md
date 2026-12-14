@@ -11,15 +11,33 @@ checks every reading, tracks the health of each sensor and forwards the data
 over **UART** to a PC, where my Python bridge writes **CSV** or publishes to
 **MQTT**. The firmware also has drivers for an **I²C and an SPI sensor**
 with a protocol I defined; I test those in a host simulation and, on the
-board, through their failure paths (no device answering, bus stuck low).
-The whole bench is a Nucleo, one 2N2222, one capacitor, a breadboard and
-jumper wires: no resistors and no sensor modules.
+board, through their failure path with no device answering.
+The whole bench is a Nucleo, one 2N2222, a breadboard and jumper wires:
+no resistors and no sensor modules.
 
 My focus was **making failures visible and debuggable**: a HardFault
 post-mortem that survives the reset, watchdog and reset-cause reporting, I²C
 bus recovery, per-bus error counters, DWT timing, and a `fault` command that
 reproduces each bug on purpose so I can study it on the board.
 Everything in the board results below I measured on my NUCLEO-F446RE.
+
+> **Scope and limitations**
+> - **No I²C or SPI device is connected.** Those drivers, the SPI mode
+>   mismatch case and the I²C bus recovery sequence are tested in the host
+>   simulation; on the board only the "no device answers" error path ran.
+> - **Board vs. simulation:** every result below is labelled **Board**,
+>   **QEMU**, **Simulation** or **Calculated**.
+> - **The 2N2222 is not calibrated.** Its bias comes from the PA4 internal
+>   pull-up (30–50 kΩ per the datasheet, varies from chip to chip and with
+>   temperature), and I have no reference thermometer. The readings show
+>   temperature *changes*, not absolute °C.
+> - **UART output is blocking:** one 95-character line holds the main loop
+>   for 8.47 ms (measured with DWT). TX via DMA is the obvious next
+>   optimisation.
+> - **No RTOS:** the firmware is a super-loop with a timer tick and
+>   interrupt-driven RX. A FreeRTOS port is a planned extension.
+> - **MQTT output** is implemented in the bridge but I have not used it with
+>   a broker on my bench.
 
 ![Board recording: 2N2222 thermometer warmed by my fingers](docs/images/board-diode-warming.png)
 
@@ -59,9 +77,9 @@ calibrated; only the change is meaningful.*
 
 | Area | What is implemented |
 |---|---|
-| **ADC** | Internal temperature sensor, VREFINT (real VDDA), a diode-connected NPN transistor as thermometer (PA0, biased by an internal pull-up), auxiliary ADC self-test input (PA1). 8× oversampling, VDDA compensation, factory calibration values from system memory. |
-| **I²C** | Register-based sensor at 0x48 (`HAL_I2C_Mem_Read`, repeated START), WHO_AM_I check, range validation, **bus recovery** (9 SCL clocks + STOP) when the bus locks up, bus scan. |
-| **SPI** | 9-byte frames at 1.31 MHz, software chip select, header + XOR checksum, sequence-gap detection, raw-frame dump, run-time **SPI mode switch** for experiments. |
+| **ADC** | Internal temperature sensor, VREFINT (real VDDA), a diode-connected NPN transistor as thermometer (measured on A0 = PA0, biased by the internal pull-up of A2 = PA4), auxiliary ADC self-test input (PA1). 8× oversampling, VDDA compensation, factory calibration values from system memory. |
+| **I²C** | Register-based sensor at 0x48 (`HAL_I2C_Mem_Read`, repeated START), WHO_AM_I check, range validation, **bus recovery** (9 SCL clocks + STOP) when the bus locks up, bus scan. Tested in simulation. |
+| **SPI** | 9-byte frames at 1.31 MHz, software chip select, header + XOR checksum, sequence-gap detection, raw-frame dump, run-time **SPI mode switch** for experiments. Tested in simulation. |
 | **Timers / interrupts** | TIM6 10 Hz scheduler tick, EXTI button (B1) with debounce, interrupt-driven UART RX into a lock-free SPSC ring buffer. ISRs only set flags or copy one byte. |
 | **Reliability** | Sensor health state machine with hysteresis (3 failures → OFFLINE) and retry back-off; status LED (1 Hz healthy / 5 Hz degraded); IWDG watchdog. |
 | **Diagnostics** | Reset cause from `RCC_CSR`, boot counter and **HardFault record in backup SRAM**, CFSR/HFSR decoding, DWT cycle-counter timing, error counters for every bus. |
@@ -90,6 +108,23 @@ flowchart LR
 | My bench | The board running |
 |---|---|
 | ![NUCLEO-F446RE and the 2N2222 on a breadboard](docs/images/bench/bench-overview.jpg) | ![NUCLEO-F446RE close-up with its LEDs on](docs/images/bench/bench-board-closeup.jpg) |
+
+How the transistor is wired (diode-connected NPN, no resistor):
+
+```
+ A2 = PA4  (GPIO input, internal pull-up 30-50 kOhm to 3V3)  -> bias current
+   |
+   +------- A0 = PA0  (ADC input)                             -> measurement
+   |
+ C + B   (collector and base joined by the red wire)
+  2N2222
+   E
+   |
+  GND
+```
+
+PA4 only supplies the bias current through its pull-up; PA0 measures the
+base-emitter voltage (about 545 mV on my board). Both are on the same node.
 
 - Parts list, pin map, more bench photos, breadboard circuits and analyser hookup: [docs/wiring.md](docs/wiring.md)
 - No resistors needed: the transistor sensor is biased by the internal
@@ -314,6 +349,8 @@ PulseView commands are in **[docs/debugging-labs.md](docs/debugging-labs.md)**.
 - **Code:** [`drv_vsensor_i2c.c`](firmware/stm32/Core/Src/app/drv_vsensor_i2c.c)
 - **Calculated:** worst case 9 clocks × 10 µs + STOP ≈ 0.1 ms, so recovery
   fits easily in one sample period.
+- **Evidence level:** design and calculation. I have no I²C device on my
+  bench, so the recovery has not run against a real stuck slave.
 
 ### 3. SPI data is garbage: clock mode mismatch
 - **Symptom:** accelerometer values jump randomly or the sensor goes OFFLINE.
