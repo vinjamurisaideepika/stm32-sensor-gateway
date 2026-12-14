@@ -90,7 +90,9 @@ flowchart LR
     LA -.-> SPI
 ```
 
-- Parts list, pin map, breadboard circuits and analyser hookup: [docs/wiring.md](docs/wiring.md)
+![My bench: NUCLEO-F446RE and the 2N2222 on a breadboard](docs/images/bench/bench-overview.jpg)
+
+- Parts list, pin map, more bench photos, breadboard circuits and analyser hookup: [docs/wiring.md](docs/wiring.md)
 - No resistors needed: the transistor sensor is biased by the internal
   pull-up of PA4, and the I²C lines use the STM32's internal pull-ups.
 - CubeMX settings to recreate the IDE project: [docs/cubemx-config.md](docs/cubemx-config.md)
