@@ -34,6 +34,18 @@ The whole setup uses only these parts (no resistors, no extra sensor modules):
 Morpho pin numbers are from ST user manual UM1724 and match the labels
 printed on the board.
 
+## My bench
+
+| | |
+|---|---|
+| ![Nucleo and breadboard from above](images/bench/bench-overview.jpg) | ![Nucleo close-up with the wires in CN6/CN8](images/bench/bench-board-closeup.jpg) |
+| Whole bench: NUCLEO-F446RE on USB, 2N2222 on the breadboard. | The wires go into the CN6/CN8 headers: A0, A2 and GND. |
+| ![Bench from the side](images/bench/bench-top.jpg) | ![Wiring to the transistor](images/bench/bench-wiring.jpg) |
+| The red wire is the base-collector link of the transistor. | Powered from the USB cable and running. |
+
+No capacitor was fitted when I took these photos. The photos are my own,
+resized, with brightness and contrast adjusted and metadata removed.
+
 ## Circuits on the breadboard
 
 ```
