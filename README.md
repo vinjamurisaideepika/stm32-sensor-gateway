@@ -21,6 +21,17 @@ bus recovery, per-bus error counters, DWT timing, and a `fault` command that
 reproduces each bug on purpose so I can study it with a logic analyser and
 GDB.
 
+![Board recording: 2N2222 thermometer warmed by my fingers](docs/images/board-diode-warming.png)
+
+*Recorded on my NUCLEO-F446RE with `gateway_bridge.py --csv`
+([raw data](docs/evidence/diode-warming-2026-12-14.csv), plot:
+`tools/host/plot_diode.py`). I held the transistor between my fingers and
+let go: its voltage fell from about 545 mV to about 535 mV and came back,
+while the chip's own sensor stayed at 30.0–30.7 °C, so the dip is the
+transistor warming, not the board. With the typical −2 mV/°C that is about
+5 °C. I have no reference thermometer, so the absolute °C value is not
+calibrated; only the change is meaningful.*
+
 > **Kurzfassung (Deutsch):** STM32-basierter Sensor-Gateway (NUCLEO-F446RE,
 > HAL, C11) mit ADC, I²C und SPI, interruptgesteuertem Scheduler (TIM6, EXTI,
 > UART-RX-Ringpuffer) und modularer Treiberarchitektur. Schwerpunkt
@@ -423,7 +434,9 @@ PulseView commands are in **[docs/debugging-labs.md](docs/debugging-labs.md)**.
 | UART output time on the board (DWT) | 8,474 µs for a 95-char line + CRLF; calculated 97 × 86.8 µs = 8.42 ms | board, `diag` |
 | I²C read transaction (5 bytes @ 100 kHz) | ≈ 0.75 ms (72 clock bits + START/Sr/STOP) | calculated |
 | SPI frame (9 bytes @ 1.31 MHz) + 10 µs CS setup | ≈ 65 µs | calculated |
-| Transistor B-E temperature coefficient | −2 mV/°C (typical silicon value used in the code) | datasheet value; board calibration in progress |
+| Transistor B-E temperature coefficient | −2 mV/°C (typical silicon value used in the code) | datasheet value; not calibrated (no reference thermometer) |
+| 2N2222 voltage at room temperature | 544.9 mV mean, ±2.1 mV (1 σ) over 40 samples | board, [diode-warming-2026-12-14.csv](docs/evidence/diode-warming-2026-12-14.csv) |
+| 2N2222 warmed by fingers | 544.9 → 534.6 mV (mean of 40 s at the bottom), back to 543.8 mV after about 2 min; MCU sensor 30.0–30.7 °C throughout | board, same CSV |
 | `sample_all()` duration | 1,985 µs (max 2,163 µs) with no I²C/SPI device attached, so it includes the failing I²C/SPI attempts | board, `diag` (DWT) |
 | VDDA on USB power | 3,321 mV | board, VREFINT |
 | ADC self-test on PA1 | 3V3 → 3,320 mV (VDDA 3,321 mV), GND → 0 mV | board |

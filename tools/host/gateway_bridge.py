@@ -114,6 +114,7 @@ def bridge(lines: Iterable[str], csv_out: Optional[IO] = None, publish=None,
             print(f"[bridge] {ev}", file=log)
         if writer:
             writer.writerow(sample)
+            csv_out.flush()  # keep what was recorded even if the process is killed
         if publish:
             publish(json.dumps(sample))
     return stats
